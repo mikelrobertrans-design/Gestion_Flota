@@ -1,0 +1,3461 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mi Flota</title>
+  <meta name="theme-color" content="#185FA5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Mi Flota" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f5f4f0; --surface: #ffffff;
+      --border: #e0ddd6; --border-strong: #c8c5be;
+      --text: #1a1a18; --text-muted: #6b6965; --text-faint: #a09d99;
+      --blue: #185FA5; --blue-light: #E6F1FB; --blue-mid: #378ADD;
+      --green: #3B6D11; --green-light: #EAF3DE;
+      --amber: #854F0B; --amber-light: #FAEEDA;
+      --red: #993C1D; --red-light: #FAECE7;
+      --purple: #534AB7; --purple-light: #EEEDFE;
+      --teal: #0F6E56; --teal-light: #E1F5EE;
+      --radius: 10px; --radius-sm: 6px;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; line-height: 1.5; }
+
+    .layout { display: flex; min-height: 100vh; }
+    .sidebar { width: 260px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: fixed; top: 0; left: 0; bottom: 0; overflow-y: auto; }
+    .main { margin-left: 260px; flex: 1; padding: 2rem; max-width: 920px; }
+
+    .sidebar-header { padding: 1.25rem 1rem 0.75rem; border-bottom: 1px solid var(--border); display: flex; align-items: baseline; gap: 8px; }
+    .sidebar-header h1 { font-size: 16px; font-weight: 600; }
+    .sidebar-nav { display: flex; flex-direction: column; gap: 2px; padding: 0.5rem; border-bottom: 1px solid var(--border); }
+    .nav-btn { width: 100%; text-align: left; padding: 8px 12px; font-size: 13px; font-weight: 500; border: none; border-radius: var(--radius-sm); background: none; cursor: pointer; color: var(--text-muted); font-family: inherit; transition: background 0.12s, color 0.12s; display: flex; align-items: center; gap: 8px; }
+    .nav-btn.active { background: var(--blue-light); color: var(--blue); font-weight: 600; }
+    .nav-btn:hover:not(.active) { background: var(--bg); color: var(--text); }
+    .sidebar-list { padding: 0.5rem; flex: 1; }
+    .sidebar-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; transition: background 0.12s; margin-bottom: 2px; }
+    .sidebar-item:hover { background: var(--bg); }
+    .sidebar-item.active { background: var(--blue-light); }
+    .sidebar-item .s-icon { flex-shrink: 0; }
+    .sidebar-item .s-info { flex: 1; min-width: 0; }
+    .sidebar-item .s-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sidebar-item .s-sub { font-size: 11px; color: var(--text-muted); }
+    .s-badge { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 10px; background: var(--amber-light); color: var(--amber); }
+    .s-badge.done { background: var(--green-light); color: var(--green); }
+    .btn-add-sidebar { margin: 0.5rem; padding: 7px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: none; cursor: pointer; color: var(--text-muted); font-size: 12px; width: calc(100% - 1rem); transition: background 0.12s, color 0.12s; font-family: inherit; }
+    .btn-add-sidebar:hover { background: var(--bg); border-color: var(--blue); color: var(--blue); }
+    .sidebar-footer { padding: 0.5rem; border-top: 1px solid var(--border); display: flex; gap: 5px; }
+    .sidebar-footer button { flex: 1; padding: 6px 4px; font-size: 11px; font-weight: 500; border-radius: var(--radius-sm); border: 1px solid var(--border); background: none; cursor: pointer; color: var(--text-muted); font-family: inherit; transition: background 0.12s, color 0.12s; display: flex; align-items: center; justify-content: center; gap: 4px; }
+    .sidebar-footer button:hover { background: var(--bg); color: var(--text); border-color: var(--border-strong); }
+    .sidebar-footer .btn-export:hover { color: var(--green); border-color: var(--green); background: var(--green-light); }
+    .sidebar-footer .btn-import:hover { color: var(--blue); border-color: var(--blue); background: var(--blue-light); }
+
+    /* Server status indicator */
+    .server-status { display: flex; align-items: center; gap: 7px; padding: 6px 1rem; font-size: 12px; font-weight: 500; border-bottom: 1px solid var(--border); user-select: none; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; transition: background 0.4s; }
+    .status-dot.online  { background: var(--green); box-shadow: 0 0 0 2px var(--green-light); }
+    .status-dot.offline { background: var(--red);   box-shadow: 0 0 0 2px var(--red-light); animation: pulse-red 1.5s ease-in-out infinite; }
+    .status-dot.checking { background: var(--amber); box-shadow: 0 0 0 2px var(--amber-light); animation: pulse-amber 1s ease-in-out infinite; }
+    @keyframes pulse-red   { 0%,100%{opacity:1} 50%{opacity:.4} }
+    @keyframes pulse-amber { 0%,100%{opacity:1} 50%{opacity:.5} }
+    .status-label { color: var(--text-muted); }
+    .status-label.online  { color: var(--green); }
+    .status-label.offline { color: var(--red); font-weight: 600; }
+    .pending-changes { padding: 4px 1rem 6px; font-size: 11px; color: var(--amber); font-weight: 500; display: flex; align-items: center; gap: 5px; border-bottom: 1px solid var(--border); }
+
+    .supplier-type-badge { font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 4px; }
+    .stype-taller { background: var(--blue-light); color: var(--blue); }
+    .stype-proveedor { background: var(--purple-light); color: var(--purple); }
+    .stype-concesionario { background: var(--teal-light); color: var(--teal); }
+    .stype-otro { background: var(--bg); color: var(--text-muted); }
+
+    .btn { padding: 8px 14px; font-size: 13px; font-weight: 500; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; font-family: inherit; transition: background 0.12s; }
+    .btn:hover { background: var(--bg); }
+    .btn-primary { background: var(--text); color: var(--surface); border-color: var(--text); }
+    .btn-primary:hover { opacity: 0.85; background: var(--text); }
+    .btn-danger { border-color: #E24B4A; color: var(--red); }
+    .btn-danger:hover { background: var(--red-light); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    .detail-header { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem 1.5rem; display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; gap: 1rem; }
+    .detail-header .left { display: flex; align-items: center; gap: 16px; }
+    .detail-title { font-size: 20px; font-weight: 600; }
+    .detail-sub { font-size: 13px; color: var(--text-muted); margin-top: 3px; }
+    .detail-sub span { font-family: monospace; }
+
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1.25rem; }
+    .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+    .stat-card .label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500; }
+    .stat-card .value { font-size: 24px; font-weight: 600; margin-top: 4px; }
+    .stat-card.pending .value { color: var(--amber); }
+    .stat-card.done-stat .value { color: var(--green); }
+
+    .tasks-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .tasks-panel-header { padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .tasks-panel-header h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+    .progress-bar { height: 3px; background: var(--border); }
+    .progress-fill { height: 100%; background: var(--green); transition: width 0.4s ease; }
+
+    .task-item { display: grid; grid-template-columns: 20px 1fr auto auto auto; align-items: start; gap: 12px; padding: 12px 1.5rem; border-bottom: 1px solid var(--border); transition: background 0.1s; }
+    .task-item:last-child { border-bottom: none; }
+    .task-item:hover { background: var(--bg); }
+    .task-item.done-task { opacity: 0.55; }
+    .task-item.done-task .task-text { text-decoration: line-through; }
+    .check-btn { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--border-strong); background: none; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: background 0.15s, border-color 0.15s; margin-top: 2px; }
+    .check-btn:hover { border-color: var(--green); }
+    .check-btn.checked { background: var(--green); border-color: var(--green); }
+    .check-btn.checked::after { content: ''; width: 5px; height: 9px; border: 2px solid white; border-top: none; border-left: none; transform: rotate(42deg) translate(-1px, -1px); display: block; }
+    .task-body { flex: 1; min-width: 0; }
+    .task-text { font-size: 14px; line-height: 1.4; }
+    .task-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; align-items: center; }
+    .task-date { font-size: 11px; color: var(--text-faint); display: inline-flex; align-items: center; gap: 3px; }
+    .task-done-at { background: var(--green-light); color: var(--green) !important; font-weight: 500; padding: 1px 6px; border-radius: 8px; }
+    @keyframes popIn { 0%{transform:scale(0.7);opacity:0} 70%{transform:scale(1.08)} 100%{transform:scale(1);opacity:1} }
+    .task-done-at-animate { animation: popIn 0.25s ease; }
+    .supplier-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 10px; background: var(--blue-light); color: var(--blue); cursor: pointer; transition: opacity 0.1s; }
+    .supplier-chip:hover { opacity: 0.8; }
+    .priority-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; flex-shrink: 0; margin-top: 2px; white-space: nowrap; }
+    .priority-badge.high { background: var(--red-light); color: var(--red); }
+    .priority-badge.med { background: var(--amber-light); color: var(--amber); }
+    .priority-badge.low { background: var(--green-light); color: var(--green); }
+    .edit-btn { opacity: 0; background: none; border: none; cursor: pointer; color: var(--blue); font-size: 13px; padding: 2px 7px; border-radius: 4px; transition: opacity 0.15s, background 0.15s; flex-shrink: 0; margin-top: 1px; }
+    .task-item:hover .edit-btn { opacity: 1; }
+    .edit-btn:hover { background: var(--blue-light); }
+    .delete-btn { opacity: 0; background: none; border: none; cursor: pointer; color: var(--red); font-size: 15px; padding: 2px 6px; border-radius: 4px; transition: opacity 0.15s, background 0.15s; flex-shrink: 0; margin-top: 1px; }
+    .task-item:hover .delete-btn { opacity: 1; }
+    .delete-btn:hover { background: var(--red-light); }
+
+    /* Copy button */
+    .copy-btn { opacity: 0; background: none; border: none; cursor: pointer; color: var(--teal); font-size: 13px; padding: 2px 6px; border-radius: 4px; transition: opacity 0.15s, background 0.15s; flex-shrink: 0; margin-top: 1px; }
+    .task-item:hover .copy-btn { opacity: 1; }
+    .copy-btn:hover { background: var(--teal-light); }
+
+    /* Subtasks */
+    .subtask-section { border-top: 1px solid var(--border); background: var(--bg); }
+    .subtask-toggle { display: flex; align-items: center; gap: 6px; padding: 6px 1.5rem; cursor: pointer; font-size: 12px; color: var(--text-muted); user-select: none; }
+    .subtask-toggle:hover { color: var(--text); }
+    .subtask-toggle .st-arrow { font-size: 10px; transition: transform 0.15s; }
+    .subtask-toggle.open .st-arrow { transform: rotate(90deg); }
+    .subtask-list { padding: 4px 1.5rem 8px 3rem; display: none; }
+    .subtask-list.open { display: block; }
+    .subtask-item { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+    .subtask-item:last-child { border-bottom: none; }
+    .subtask-check { width: 15px; height: 15px; flex-shrink: 0; cursor: pointer; accent-color: var(--green); }
+    .subtask-text { flex: 1; font-size: 13px; color: var(--text); }
+    .subtask-text.done { text-decoration: line-through; color: var(--text-faint); }
+    .subtask-del { opacity: 0; background: none; border: none; cursor: pointer; color: var(--red); font-size: 12px; padding: 2px 5px; border-radius: 4px; transition: opacity 0.12s; }
+    .subtask-item:hover .subtask-del { opacity: 1; }
+    .subtask-add-row { display: flex; gap: 6px; margin-top: 6px; }
+    .subtask-add-row input { flex: 1; font-size: 13px; padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
+    .subtask-add-row input:focus { outline: none; border-color: var(--blue); }
+    .subtask-add-row button { font-size: 12px; padding: 4px 10px; white-space: nowrap; }
+    .subtask-progress { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-faint); }
+    .subtask-progress-bar { flex: 1; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; max-width: 60px; }
+    .subtask-progress-fill { height: 100%; background: var(--green); border-radius: 2px; transition: width 0.3s; }
+
+    /* Photos */
+    .photo-section { border-top: 1px solid var(--border); background: var(--bg); }
+    .photo-toggle { display: flex; align-items: center; gap: 6px; padding: 6px 1.5rem; cursor: pointer; font-size: 12px; color: var(--text-muted); user-select: none; }
+    .photo-toggle:hover { color: var(--text); }
+    .photo-toggle .ph-arrow { font-size: 10px; transition: transform 0.15s; }
+    .photo-toggle.open .ph-arrow { transform: rotate(90deg); }
+    .photo-panel { display: none; padding: 8px 1.5rem 12px; }
+    .photo-panel.open { display: block; }
+    .photo-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .photo-thumb { position: relative; width: 80px; height: 80px; border-radius: 6px; overflow: hidden; cursor: pointer; border: 1.5px solid var(--border); flex-shrink: 0; }
+    .photo-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s; }
+    .photo-thumb:hover img { transform: scale(1.06); }
+    .photo-thumb .ph-del { position: absolute; top: 3px; right: 3px; opacity: 0; background: rgba(0,0,0,.55); color: white; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: opacity 0.15s; }
+    .photo-thumb:hover .ph-del { opacity: 1; }
+    .photo-upload-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .photo-upload-label { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--blue); cursor: pointer; padding: 5px 10px; border: 1.5px dashed var(--blue); border-radius: var(--radius-sm); transition: background 0.12s; }
+    .photo-upload-label:hover { background: var(--blue-light); }
+    .photo-upload-input { display: none; }
+    .photo-uploading { font-size: 12px; color: var(--text-faint); }
+    /* Lightbox */
+    .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.9); z-index: 99999; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px; }
+    .lightbox img { max-width: 92vw; max-height: 80vh; border-radius: 8px; object-fit: contain; box-shadow: 0 8px 40px rgba(0,0,0,.6); }
+    .lightbox-caption { color: rgba(255,255,255,.75); font-size: 14px; max-width: 60ch; text-align: center; }
+    .lightbox-close { position: fixed; top: 16px; right: 20px; background: none; border: none; color: white; font-size: 28px; cursor: pointer; line-height: 1; opacity: .7; }
+    .lightbox-close:hover { opacity: 1; }
+    .lightbox-nav { position: fixed; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,.12); border: none; color: white; font-size: 22px; padding: 10px 14px; border-radius: 6px; cursor: pointer; }
+    .lightbox-nav:hover { background: rgba(255,255,255,.22); }
+    .lightbox-prev { left: 12px; }
+    .lightbox-next { right: 12px; }
+
+    /* Siniestros */
+    .sin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .sin-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.1rem; cursor: pointer; transition: box-shadow 0.15s, border-color 0.15s; }
+    .sin-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); border-color: var(--border-strong); }
+    .sin-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .sin-plate { font-family: monospace; font-size: 13px; font-weight: 700; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 2px 8px; color: var(--text); }
+    .sin-date { font-size: 11px; color: var(--text-faint); }
+    .sin-vehicle { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+    .sin-location { font-size: 12px; color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 4px; }
+    .sin-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 12px; margin-bottom: 6px; }
+    .sin-field-label { color: var(--text-faint); font-weight: 500; }
+    .sin-field-val { color: var(--text); }
+    .sin-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .sin-badge-amistoso { background: var(--green-light); color: var(--green); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 12px; }
+    .sin-badge-photos { background: var(--blue-light); color: var(--blue); font-size: 11px; padding: 2px 8px; border-radius: 12px; }
+    .sin-empty { text-align: center; padding: 4rem 2rem; color: var(--text-faint); }
+    .sin-empty-icon { font-size: 48px; margin-bottom: 1rem; }
+    .sin-photo-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .sin-photo-thumb { position: relative; width: 72px; height: 72px; border-radius: 6px; overflow: hidden; border: 1.5px solid var(--border); cursor: pointer; flex-shrink: 0; }
+    .sin-photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .sin-photo-thumb .sin-ph-del { position: absolute; top: 2px; right: 2px; opacity: 0; background: rgba(0,0,0,.55); color: white; border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 10px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .sin-photo-thumb:hover .sin-ph-del { opacity: 1; }
+    .sin-upload-label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--blue); cursor: pointer; padding: 5px 10px; border: 1.5px dashed var(--blue); border-radius: var(--radius-sm); transition: background 0.12s; margin-top: 8px; }
+    .sin-upload-label:hover { background: var(--blue-light); }
+
+    /* Hamburger / mobile drawer */
+    .hamburger { display: none; position: fixed; top: 12px; left: 12px; z-index: 20000; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 9px; cursor: pointer; font-size: 18px; line-height: 1; box-shadow: 0 1px 6px rgba(0,0,0,.08); }
+    .sidebar-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 9998; }
+
+    .add-task-form { padding: 1rem 1.5rem; border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr auto auto auto auto auto; gap: 8px; align-items: end; }
+    .add-task-form textarea { padding: 8px 12px; font-size: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); outline: none; font-family: inherit; width: 100%; resize: none; min-height: 38px; max-height: 120px; line-height: 1.45; overflow-y: auto; transition: border-color 0.15s, min-height 0.15s; }
+    .add-task-form textarea:focus { border-color: var(--blue); background: var(--surface); min-height: 62px; }
+    .add-task-form select, .add-task-form input[type="date"] { padding: 8px 10px; font-size: 13px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); outline: none; font-family: inherit; cursor: pointer; width: 100%; }
+    .add-task-form select:focus, .add-task-form input[type="date"]:focus { border-color: var(--blue); }
+    .form-field { display: flex; flex-direction: column; gap: 3px; }
+    .form-field label { font-size: 10px; font-weight: 500; color: var(--text-faint); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+
+    .empty-state { text-align: center; padding: 3rem 2rem; color: var(--text-muted); }
+    .empty-state .eicon { margin-bottom: 1rem; }
+    .empty-state h2 { font-size: 16px; font-weight: 600; margin-bottom: 0.5rem; }
+    .empty-state p { font-size: 14px; }
+    .no-tasks { padding: 2rem; text-align: center; color: var(--text-faint); font-size: 14px; }
+
+    .page-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+    .page-header h1 { font-size: 20px; font-weight: 600; }
+    .suppliers-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .supplier-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+    .supplier-card-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+    .supplier-card-name { font-size: 15px; font-weight: 600; }
+    .supplier-card-type { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; margin-top: 4px; display: inline-block; }
+    .supplier-card-actions { display: flex; gap: 6px; }
+    .supplier-detail { font-size: 13px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; margin-top: 5px; }
+    .supplier-notes { font-size: 12px; color: var(--text-faint); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-style: italic; }
+    .supplier-tasks-count { font-size: 12px; color: var(--text-muted); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+    .modal { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); padding: 1.5rem; width: 400px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+    .modal h2 { font-size: 16px; font-weight: 600; margin-bottom: 1.25rem; }
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { font-size: 12px; font-weight: 500; color: var(--text-muted); display: block; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 8px 12px; font-size: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); outline: none; font-family: inherit; }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { border-color: var(--blue); background: var(--surface); }
+    .form-group textarea { resize: vertical; min-height: 70px; }
+    .icon-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px; }
+    .icon-opt { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 4px; cursor: pointer; text-align: center; transition: background 0.12s, border-color 0.12s; }
+    .icon-opt:hover { background: var(--bg); }
+    .icon-opt.selected { border: 2px solid var(--blue); background: var(--blue-light); }
+    .icon-opt .icon-label { font-size: 10px; color: var(--text-muted); display: block; margin-top: 5px; }
+    .modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.25rem; }
+    .new-supplier-link { font-size: 12px; color: var(--blue); cursor: pointer; text-decoration: underline; white-space: nowrap; }
+
+    .import-zone { border: 2px dashed var(--border-strong); border-radius: var(--radius-sm); padding: 1.5rem; text-align: center; cursor: pointer; transition: border-color 0.15s, background 0.15s; font-size: 13px; color: var(--text-muted); }
+    .import-zone:hover, .import-zone.drag-over { border-color: var(--blue); background: var(--blue-light); color: var(--blue); }
+    .import-zone .iz-icon { font-size: 28px; margin-bottom: 6px; }
+    .import-preview { margin-top: 1rem; background: var(--bg); border-radius: var(--radius-sm); padding: 12px; font-size: 13px; }
+    .import-preview strong { display: block; margin-bottom: 6px; color: var(--text); }
+    .import-preview ul { list-style: none; padding: 0; color: var(--text-muted); line-height: 1.8; }
+    .radio-group { display: flex; gap: 10px; margin-top: 4px; }
+    .radio-group label { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text); }
+
+    .toast { position: fixed; bottom: 1.5rem; right: 1.5rem; background: var(--text); color: var(--surface); padding: 10px 16px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; z-index: 9999; animation: fadeUp 0.2s ease; pointer-events: none; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+    /* Search & filter bars */
+    .search-bar { padding: 0.5rem; border-bottom: 1px solid var(--border); }
+    .search-bar input { width: 100%; padding: 6px 10px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); outline: none; font-family: inherit; }
+    .search-bar input:focus { border-color: var(--blue); background: var(--surface); }
+    .filter-toggle { font-size: 11px; color: var(--text-faint); padding: 2px 6px 4px; display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+    .filter-toggle:hover { color: var(--text-muted); }
+    .task-filters { padding: 0.75rem 1.5rem; background: var(--bg); border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .filter-chip { font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 20px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); cursor: pointer; transition: background .12s, color .12s, border-color .12s; white-space: nowrap; }
+    .filter-chip:hover { background: var(--bg); }
+    .filter-chip.active { background: var(--text); color: var(--surface); border-color: var(--text); }
+    .filter-chip.active.danger { background: var(--red); border-color: var(--red); color: white; }
+    .filter-chip.active.amber  { background: var(--amber); border-color: var(--amber); color: white; }
+    .filter-chip.active.green  { background: var(--green); border-color: var(--green); color: white; }
+    .filter-sep { width: 1px; height: 20px; background: var(--border-strong); flex-shrink: 0; }
+    .filter-count { font-size: 11px; color: var(--text-faint); margin-left: auto; white-space: nowrap; }
+    .overdue-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 8px; background: var(--red-light); color: var(--red); }
+    /* Dashboard */
+    .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+    .dash-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .dash-panel.full { grid-column: 1 / -1; }
+    .dash-panel-header { padding: .75rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .dash-panel-header h3 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+    .dash-panel-header .count { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px; background: var(--red-light); color: var(--red); }
+    .dash-panel-header .count.ok { background: var(--green-light); color: var(--green); }
+    .dash-panel-header .count.amber { background: var(--amber-light); color: var(--amber); }
+    .dash-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 10px 1.25rem; border-bottom: 1px solid var(--border); font-size: 13px; transition: background .1s; }
+    .dash-row:last-child { border-bottom: none; }
+    .dash-row:hover { background: var(--bg); }
+    .dash-row .dr-left { min-width: 0; }
+    .dash-row .dr-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dash-row .dr-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+    .dash-row .dr-badge { flex-shrink: 0; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+    .dash-row .dr-link { flex-shrink: 0; font-size: 11px; color: var(--blue); cursor: pointer; white-space: nowrap; }
+    .dash-row .dr-link:hover { text-decoration: underline; }
+    /* Supplier panel cards */
+    .sup-cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; padding: 1.25rem; }
+    .sup-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+    .sup-card-header { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 10px; padding: 12px 14px; background: var(--bg); border-bottom: 1px solid var(--border); }
+    .sup-card-header .sc-icon { font-size: 20px; line-height: 1; }
+    .sup-card-header .sc-name { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sup-card-header .sc-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .sup-card-header .sc-counts { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
+    .sup-card-task { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); font-size: 12px; cursor: pointer; transition: background .1s; }
+    .sup-card-task:last-of-type { border-bottom: none; }
+    .sup-card-task:hover { background: var(--bg); }
+    .sup-card-task .sct-text { min-width: 0; }
+    .sup-card-task .sct-main { font-size: 13px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sup-card-task .sct-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; font-family: monospace; }
+    .sup-card-task .sct-date { font-size: 11px; white-space: nowrap; flex-shrink: 0; }
+    .sup-card-more { font-size: 11px; color: var(--blue); padding: 7px 14px; display: block; background: var(--bg); border-top: 1px solid var(--border); text-align: center; cursor: pointer; }
+    .sup-card-more:hover { background: var(--blue-light); }
+    .sup-unassigned { margin: 0 1.25rem 1.25rem; border: 1px dashed var(--border-strong); border-radius: var(--radius); overflow: hidden; }
+    .sup-unassigned-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--bg); border-bottom: 1px solid var(--border); }
+    .sup-unassigned-header h4 { font-size: 13px; font-weight: 600; color: var(--text-muted); }
+    .dash-row-supplier { display: grid; grid-template-columns: 28px 1fr auto auto; align-items: center; gap: 10px; padding: 10px 1.25rem; border-bottom: 1px solid var(--border); font-size: 13px; transition: background .1s; }
+    .dash-row-vehicle:last-child { border-bottom: none; }
+    .dash-row-vehicle:hover { background: var(--bg); }
+    .dash-bar { height: 6px; border-radius: 3px; background: var(--border); margin-top: 5px; overflow: hidden; }
+    .dash-bar-fill { height: 100%; border-radius: 3px; background: var(--red); transition: width .4s; }
+    .dash-empty { padding: 1.5rem; text-align: center; font-size: 13px; color: var(--text-faint); }
+    .dash-kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .9rem 1.1rem; }
+    .kpi-card .kpi-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; font-weight: 500; }
+    .kpi-card .kpi-value { font-size: 28px; font-weight: 700; margin-top: 4px; }
+    .kpi-card.kpi-red .kpi-value { color: var(--red); }
+    .kpi-card.kpi-amber .kpi-value { color: var(--amber); }
+    .kpi-card.kpi-green .kpi-value { color: var(--green); }
+    .kpi-card.kpi-clickable { cursor: pointer; transition: box-shadow 0.15s, transform 0.1s, border-color 0.15s; }
+    .kpi-card.kpi-clickable:hover { box-shadow: 0 4px 16px rgba(0,0,0,.1); transform: translateY(-1px); border-color: var(--border-strong); }
+    .kpi-card .kpi-hint { font-size: 10px; color: var(--text-faint); margin-top: 3px; transition: color 0.15s; }
+    .kpi-card.kpi-clickable:hover .kpi-hint { color: var(--text-muted); }
+
+    /* Task list modal */
+    .task-modal { width: min(680px, 96vw); max-height: 82vh; display: flex; flex-direction: column; }
+    .task-modal h2 { margin-bottom: 0; }
+    .task-modal-meta { font-size: 12px; color: var(--text-faint); margin-bottom: 1rem; }
+    .task-modal-filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: .75rem; }
+    .task-modal-list { overflow-y: auto; flex: 1; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+    .tml-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); transition: background 0.1s; }
+    .tml-item:last-child { border-bottom: none; }
+    .tml-item:hover { background: var(--bg); }
+    .tml-item.is-done { opacity: 0.55; }
+    .tml-check { width: 17px; height: 17px; flex-shrink: 0; cursor: pointer; accent-color: var(--green); margin-top: 2px; }
+    .tml-body { flex: 1; min-width: 0; }
+    .tml-text { font-size: 13px; font-weight: 500; color: var(--text); }
+    .tml-text.done { text-decoration: line-through; color: var(--text-faint); }
+    .tml-vehicle { font-size: 11px; color: var(--text-muted); margin-top: 2px; display: flex; align-items: center; gap: 5px; }
+    .tml-dates { font-size: 11px; color: var(--text-faint); margin-top: 2px; }
+    .tml-goto { background: none; border: none; cursor: pointer; font-size: 11px; color: var(--blue); padding: 2px 6px; border-radius: 4px; flex-shrink: 0; }
+    .tml-goto:hover { background: var(--blue-light); }
+    .tml-empty { padding: 2.5rem; text-align: center; color: var(--text-faint); font-size: 13px; }
+    /* Calendar */
+    .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: .9rem 1.25rem; }
+    .cal-header h2 { font-size: 16px; font-weight: 600; }
+    .cal-header .cal-nav { display: flex; gap: 6px; }
+    .cal-grid { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .cal-week-row { display: grid; grid-template-columns: repeat(7, 1fr); }
+    .cal-day-name { text-align: center; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; padding: .5rem 0; background: var(--bg); border-bottom: 1px solid var(--border); }
+    .cal-day { min-height: 90px; padding: 5px 7px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); vertical-align: top; position: relative; }
+    .cal-day:nth-child(7n) { border-right: none; }
+    .cal-week-row:last-child .cal-day { border-bottom: none; }
+    .cal-day-num { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 3px; }
+    .cal-day.today .cal-day-num { background: var(--blue); color: white; border-radius: 50%; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; }
+    .cal-day.other-month { background: var(--bg); }
+    .cal-day.other-month .cal-day-num { color: var(--text-faint); }
+    .cal-task-dot { font-size: 11px; padding: 1px 6px; border-radius: 4px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+    .cal-task-dot:hover { opacity: .8; }
+    .cal-task-dot.high { background: var(--red-light); color: var(--red); }
+    .cal-task-dot.med  { background: var(--amber-light); color: var(--amber); }
+    .cal-task-dot.low  { background: var(--green-light); color: var(--green); }
+    .cal-task-dot.done { background: var(--bg); color: var(--text-faint); text-decoration: line-through; }
+    .cal-more { font-size: 10px; color: var(--blue); cursor: pointer; }
+    .cal-legend { display: flex; gap: 12px; margin-top: .75rem; font-size: 12px; color: var(--text-muted); align-items: center; }
+    .cal-legend span { display: flex; align-items: center; gap: 4px; }
+    .cal-legend .dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+    /* Offline banner */
+    .offline-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 10000; background: var(--amber); color: white; font-size: 12px; font-weight: 600; text-align: center; padding: 5px 1rem; display: flex; align-items: center; justify-content: center; gap: 8px; transform: translateY(-100%); transition: transform .3s ease; }
+    .offline-bar.visible { transform: translateY(0); }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: white; animation: pulse 1.2s infinite; flex-shrink: 0; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+    .sync-badge { position: fixed; bottom: 5rem; right: 1.5rem; background: var(--amber); color: white; font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 20px; z-index: 9000; display: none; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+    .sync-badge.visible { display: flex; align-items: center; gap: 6px; }
+    @media (max-width: 900px) {
+      .dash-kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .dash-grid { grid-template-columns: 1fr; }
+      .dash-panel.full { grid-column: 1; }
+    }
+    @media (max-width: 700px) {
+      .hamburger { display: block; }
+      .sidebar { width: 280px; position: fixed; top: 0; left: 0; bottom: 0; z-index: 9999; transform: translateX(-100%); transition: transform 0.25s ease; box-shadow: 2px 0 16px rgba(0,0,0,.12); }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-backdrop.open { display: block; }
+      .main { margin-left: 0; padding: 1rem; padding-top: 3.5rem; }
+      .add-task-form { grid-template-columns: 1fr 1fr; }
+      .dash-kpi-row { grid-template-columns: repeat(2, 1fr); }
+      .cal-day { min-height: 60px; }
+      .cal-task-dot { display: none; }
+    }
+  </style>
+</head>
+<body>
+<button class="hamburger" id="hamburger" aria-label="Menú">☰</button>
+<div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+<div class="offline-bar" id="offline-bar">
+  <span class="sync-dot"></span>
+  <span id="offline-msg">Sin conexión — trabajando en modo local</span>
+  <span id="offline-pending" style="background:rgba(0,0,0,.2);padding:1px 8px;border-radius:10px;margin-left:4px"></span>
+</div>
+<div class="sync-badge" id="sync-badge">⟳ Sincronizando...</div>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <main class="main" id="main"></main>
+</div>
+<script>
+// ── Helpers (defined first so they are available everywhere) ───────────────────
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function fmtDT(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  const p = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function toast(msg) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2400);
+}
+
+// ── Data ───────────────────────────────────────────────────────────────────────
+const TRUCK_ICONS = [
+  { id:'truck_rigid',
+    label:'Camión rígido',
+    svg:`<svg width="44" height="30" viewBox="0 0 44 30" xmlns="http://www.w3.org/2000/svg">
+      <!-- Cabina -->
+      <rect x="1" y="8" width="14" height="15" rx="2" fill="#185FA5" stroke="#0E4280" stroke-width="1"/>
+      <rect x="3" y="10" width="9" height="8" rx="1" fill="#B5D4F4"/>
+      <!-- Caja de carga -->
+      <rect x="15" y="6" width="28" height="17" rx="1.5" fill="#378ADD" stroke="#185FA5" stroke-width="1"/>
+      <!-- Linea separacion caja -->
+      <line x1="16" y1="7" x2="16" y2="22" stroke="#185FA5" stroke-width="0.8" opacity="0.4"/>
+      <!-- Ruedas -->
+      <circle cx="10" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="10" cy="26" r="1.5" fill="#888780"/>
+      <circle cx="28" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="28" cy="26" r="1.5" fill="#888780"/>
+      <circle cx="37" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="37" cy="26" r="1.5" fill="#888780"/>
+    </svg>` },
+
+  { id:'truck_carrozada',
+    label:'Furgoneta carrozada',
+    svg:`<svg width="44" height="30" viewBox="0 0 44 30" xmlns="http://www.w3.org/2000/svg">
+      <!-- Cuerpo integrado cabina+caja -->
+      <rect x="1" y="5" width="42" height="18" rx="2.5" fill="#534AB7" stroke="#3C3489" stroke-width="1"/>
+      <!-- Separacion cabina -->
+      <line x1="14" y1="5" x2="14" y2="23" stroke="#3C3489" stroke-width="1"/>
+      <!-- Ventana delantera -->
+      <rect x="3" y="7" width="9" height="8" rx="1" fill="#CECBF6"/>
+      <!-- Puerta lateral carrozada -->
+      <rect x="17" y="8" width="6" height="10" rx="0.5" fill="#6B62C9" stroke="#3C3489" stroke-width="0.6"/>
+      <line x1="20" y1="8" x2="20" y2="18" stroke="#3C3489" stroke-width="0.5"/>
+      <!-- Ruedas -->
+      <circle cx="10" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="10" cy="26" r="1.5" fill="#888780"/>
+      <circle cx="33" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="33" cy="26" r="1.5" fill="#888780"/>
+    </svg>` },
+
+  { id:'truck_road_train',
+    label:'Tren de carretera',
+    svg:`<svg width="70" height="30" viewBox="0 0 70 30" xmlns="http://www.w3.org/2000/svg">
+      <!-- Cabina tractora -->
+      <rect x="1" y="9" width="13" height="14" rx="2" fill="#185FA5" stroke="#0E4280" stroke-width="1"/>
+      <rect x="2" y="11" width="8" height="7" rx="1" fill="#B5D4F4"/>
+      <!-- 1er remolque -->
+      <rect x="16" y="7" width="22" height="16" rx="1.5" fill="#378ADD" stroke="#185FA5" stroke-width="1"/>
+      <!-- Enganche 1 -->
+      <rect x="14" y="13" width="4" height="3" rx="0.5" fill="#555"/>
+      <!-- 2o remolque -->
+      <rect x="42" y="7" width="27" height="16" rx="1.5" fill="#2E7AC5" stroke="#185FA5" stroke-width="1"/>
+      <!-- Enganche 2 -->
+      <rect x="38" y="13" width="6" height="3" rx="0.5" fill="#555"/>
+      <!-- Ruedas tractora -->
+      <circle cx="8" cy="26" r="3" fill="#2C2C2A"/><circle cx="8" cy="26" r="1.2" fill="#888780"/>
+      <!-- Ruedas 1er remolque -->
+      <circle cx="24" cy="26" r="3" fill="#2C2C2A"/><circle cx="24" cy="26" r="1.2" fill="#888780"/>
+      <circle cx="33" cy="26" r="3" fill="#2C2C2A"/><circle cx="33" cy="26" r="1.2" fill="#888780"/>
+      <!-- Ruedas 2o remolque -->
+      <circle cx="51" cy="26" r="3" fill="#2C2C2A"/><circle cx="51" cy="26" r="1.2" fill="#888780"/>
+      <circle cx="61" cy="26" r="3" fill="#2C2C2A"/><circle cx="61" cy="26" r="1.2" fill="#888780"/>
+    </svg>` },
+
+  { id:'truck_trailer',
+    label:'Tráiler',
+    svg:`<svg width="58" height="30" viewBox="0 0 58 30" xmlns="http://www.w3.org/2000/svg">
+      <!-- Cabina -->
+      <rect x="1" y="8" width="15" height="15" rx="2" fill="#185FA5" stroke="#0E4280" stroke-width="1"/>
+      <rect x="3" y="10" width="9" height="8" rx="1" fill="#B5D4F4"/>
+      <!-- Quinta rueda / enganche -->
+      <rect x="14" y="14" width="5" height="4" rx="0.5" fill="#444"/>
+      <!-- Semirremolque largo -->
+      <rect x="19" y="6" width="38" height="17" rx="1.5" fill="#378ADD" stroke="#185FA5" stroke-width="1"/>
+      <!-- Detalle lateral remolque -->
+      <line x1="30" y1="7" x2="30" y2="22" stroke="#185FA5" stroke-width="0.7" opacity="0.5"/>
+      <line x1="45" y1="7" x2="45" y2="22" stroke="#185FA5" stroke-width="0.7" opacity="0.5"/>
+      <!-- Ruedas cabina -->
+      <circle cx="9" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="9" cy="26" r="1.5" fill="#888780"/>
+      <!-- Ruedas remolque (bogie) -->
+      <circle cx="44" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="44" cy="26" r="1.5" fill="#888780"/>
+      <circle cx="53" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="53" cy="26" r="1.5" fill="#888780"/>
+    </svg>` },
+
+  { id:'truck_gondola',
+    label:'Góndola',
+    svg:`<svg width="58" height="30" viewBox="0 0 58 30" xmlns="http://www.w3.org/2000/svg">
+      <!-- Cabina -->
+      <rect x="1" y="9" width="14" height="14" rx="2" fill="#185FA5" stroke="#0E4280" stroke-width="1"/>
+      <rect x="3" y="11" width="8" height="7" rx="1" fill="#B5D4F4"/>
+      <!-- Enganche -->
+      <rect x="14" y="14" width="4" height="3" rx="0.5" fill="#444"/>
+      <!-- Plataforma baja -->
+      <rect x="18" y="19" width="39" height="4" rx="1" fill="#888780" stroke="#5F5E5A" stroke-width="1"/>
+      <!-- Laterales góndola (bajos) -->
+      <rect x="18" y="12" width="3" height="7" rx="0.5" fill="#6B6A65"/>
+      <rect x="54" y="12" width="3" height="7" rx="0.5" fill="#6B6A65"/>
+      <!-- Carga larga (troncos/tubos) -->
+      <rect x="21" y="13" width="33" height="6" rx="1" fill="#BA7517" stroke="#854F0B" stroke-width="0.8" opacity="0.85"/>
+      <line x1="30" y1="13" x2="30" y2="19" stroke="#854F0B" stroke-width="0.6" opacity="0.5"/>
+      <line x1="40" y1="13" x2="40" y2="19" stroke="#854F0B" stroke-width="0.6" opacity="0.5"/>
+      <!-- Ruedas -->
+      <circle cx="8" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="8" cy="26" r="1.5" fill="#888780"/>
+      <circle cx="36" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="36" cy="26" r="1.5" fill="#888780"/>
+      <circle cx="50" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="50" cy="26" r="1.5" fill="#888780"/>
+    </svg>` },
+
+  { id:'truck_semionly',
+    label:'Semirremolque',
+    svg:`<svg width="52" height="30" viewBox="0 0 52 30" xmlns="http://www.w3.org/2000/svg">
+      <!-- Caja semirremolque sin cabina visible -->
+      <rect x="1" y="5" width="50" height="18" rx="2" fill="#378ADD" stroke="#185FA5" stroke-width="1"/>
+      <!-- Detalle frontal (rey) -->
+      <rect x="1" y="14" width="6" height="5" rx="1" fill="#185FA5"/>
+      <!-- Lineas laterales -->
+      <line x1="16" y1="6" x2="16" y2="22" stroke="#185FA5" stroke-width="0.7" opacity="0.5"/>
+      <line x1="33" y1="6" x2="33" y2="22" stroke="#185FA5" stroke-width="0.7" opacity="0.5"/>
+      <!-- Pata apoyo -->
+      <rect x="8" y="22" width="2.5" height="5" rx="0.5" fill="#555"/>
+      <!-- Ruedas (bogie trasero) -->
+      <circle cx="37" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="37" cy="26" r="1.5" fill="#888780"/>
+      <circle cx="46" cy="26" r="3.5" fill="#2C2C2A"/><circle cx="46" cy="26" r="1.5" fill="#888780"/>
+    </svg>` },
+];
+
+const SUPPLIER_TYPES = [
+  { id:'taller',        label:'Taller',        cls:'stype-taller' },
+  { id:'proveedor',     label:'Proveedor',      cls:'stype-proveedor' },
+  { id:'concesionario', label:'Concesionario',  cls:'stype-concesionario' },
+  { id:'otro',          label:'Otro',           cls:'stype-otro' },
+];
+
+function getIcon(id)    { return TRUCK_ICONS.find(t => t.id === id) || TRUCK_ICONS[0]; }
+function getSupType(id) { return SUPPLIER_TYPES.find(t => t.id === id) || SUPPLIER_TYPES[3]; }
+
+// ── State ──────────────────────────────────────────────────────────────────────
+let vehicles  = [];
+let suppliers = [];
+let selectedVehicleId = null;
+let currentPage  = 'dashboard';
+let siniestros   = [];
+let pinchazos    = [];
+let showCerrados = false;
+let showCerradosPinchazos = false;
+// Filter/search state
+let vehicleSearch   = '';
+let vehicleOnlyPending = false;
+let showArchivedVehicles = false;
+let taskFilterPriority = 'all';   // 'all' | 'high' | 'med' | 'low'
+let taskFilterOverdue  = false;
+let taskSortOrder      = 'priority'; // 'priority' | 'date_asc' | 'date_desc' | 'created'
+let showDoneTasks      = false;
+
+// ── API ────────────────────────────────────────────────────────────────────────
+// ── IndexedDB ──────────────────────────────────────────────────────────────────
+const IDB_NAME = 'flota-db';
+const IDB_VER  = 1;
+let idb = null;          // set once openIDB() resolves
+let idbReady = false;    // guard flag
+
+function openIDB() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) { resolve(null); return; }
+    const req = indexedDB.open(IDB_NAME, IDB_VER);
+    req.onupgradeneeded = ev => {
+      const db = ev.target.result;
+      if (!db.objectStoreNames.contains('cache')) db.createObjectStore('cache');
+      if (!db.objectStoreNames.contains('queue')) db.createObjectStore('queue', { autoIncrement: true });
+    };
+    req.onsuccess = ev => { idb = ev.target.result; idbReady = true; resolve(idb); };
+    req.onerror   = ev => { console.warn('IDB open error:', ev.target.error); resolve(null); };
+  });
+}
+
+// All IDB helpers silently skip if IDB not ready (mobile safety guard)
+async function idbGet(store, key) {
+  if (!idbReady || !idb) return undefined;
+  return new Promise((res, rej) => {
+    try {
+      const tx  = idb.transaction(store, 'readonly');
+      const req = tx.objectStore(store).get(key);
+      req.onsuccess = () => res(req.result);
+      req.onerror   = () => res(undefined); // soft fail
+    } catch(e) { res(undefined); }
+  });
+}
+
+async function idbSet(store, key, value) {
+  if (!idbReady || !idb) return;
+  return new Promise((res) => {
+    try {
+      const tx = idb.transaction(store, 'readwrite');
+      tx.objectStore(store).put(value, key);
+      tx.oncomplete = () => res();
+      tx.onerror    = () => res(); // soft fail
+    } catch(e) { res(); }
+  });
+}
+
+async function idbAdd(store, value) {
+  if (!idbReady || !idb) return null;
+  return new Promise((res) => {
+    try {
+      const tx  = idb.transaction(store, 'readwrite');
+      const req = tx.objectStore(store).add(value);
+      req.onsuccess = () => res(req.result);
+      req.onerror   = () => res(null); // soft fail
+    } catch(e) { res(null); }
+  });
+}
+
+async function idbDelete(store, key) {
+  if (!idbReady || !idb) return;
+  return new Promise((res) => {
+    try {
+      const tx = idb.transaction(store, 'readwrite');
+      tx.objectStore(store).delete(key);
+      tx.oncomplete = () => res();
+      tx.onerror    = () => res();
+    } catch(e) { res(); }
+  });
+}
+
+async function idbGetAllKeys(store) {
+  if (!idbReady || !idb) return [];
+  return new Promise((res) => {
+    try {
+      const tx  = idb.transaction(store, 'readonly');
+      const req = tx.objectStore(store).getAllKeys();
+      req.onsuccess = () => res(req.result || []);
+      req.onerror   = () => res([]);
+    } catch(e) { res([]); }
+  });
+}
+
+// ── Offline state ──────────────────────────────────────────────────────────────
+let isOnline = navigator.onLine;
+let serverReachable = null; // null=unknown, true=ok, false=unreachable
+
+function updateOfflineBar() {
+  const bar     = document.getElementById('offline-bar');
+  const badge   = document.getElementById('sync-badge');
+  const pending = document.getElementById('offline-pending');
+  if (!bar) return;
+  if (!isOnline) {
+    bar.classList.add('visible');
+    idbGetAllKeys('queue').then(keys => {
+      if (pending) pending.textContent = keys.length > 0
+        ? `${keys.length} cambio${keys.length !== 1 ? 's' : ''} pendiente${keys.length !== 1 ? 's' : ''}`
+        : '';
+      updatePendingChanges(keys.length);
+    });
+  } else {
+    bar.classList.remove('visible');
+    if (pending) pending.textContent = '';
+    if (badge)   badge.classList.remove('visible');
+    // Comprobar si hay cambios pendientes aunque estemos online
+    idbGetAllKeys('queue').then(keys => updatePendingChanges(keys.length));
+  }
+  updateServerStatus();
+}
+
+function updatePendingChanges(count) {
+  let el = document.getElementById('pending-changes');
+  if (!el) {
+    // Insertarlo si no existe (puede que el sidebar aún no se haya renderizado)
+    const statusEl = document.getElementById('server-status');
+    if (!statusEl) return;
+    el = document.createElement('div');
+    el.id = 'pending-changes';
+    el.className = 'pending-changes';
+    el.style.display = 'none';
+    statusEl.insertAdjacentElement('afterend', el);
+  }
+  if (count > 0) {
+    el.style.display = 'flex';
+    el.innerHTML = `<span>⟳</span> ${count} cambio${count !== 1 ? 's' : ''} pendiente${count !== 1 ? 's' : ''} de sincronizar`;
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+function updateServerStatus(state) {
+  const dot   = document.getElementById('status-dot');
+  const label = document.getElementById('status-label');
+  if (!dot || !label) return;
+  const s = state !== undefined ? state : (isOnline ? serverReachable : false);
+  if (s === true) {
+    dot.className   = 'status-dot online';
+    label.className = 'status-label online';
+    label.textContent = 'Conectado al servidor';
+  } else if (s === false) {
+    dot.className   = 'status-dot offline';
+    label.className = 'status-label offline';
+    label.textContent = isOnline ? 'Servidor no disponible' : 'Sin conexión de red';
+  } else {
+    dot.className   = 'status-dot checking';
+    label.className = 'status-label';
+    label.textContent = 'Comprobando…';
+  }
+  // Refrescar contador de pendientes también al actualizar estado
+  idbGetAllKeys('queue').then(keys => updatePendingChanges(keys.length));
+}
+
+async function pingServer() {
+  updateServerStatus(null); // checking
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    const res = await fetch('/api/vehicles?ping=1', { method: 'HEAD', signal: ctrl.signal });
+    clearTimeout(timer);
+    serverReachable = res.ok || res.status === 405; // HEAD puede dar 405 en algunos servers
+    // Si el servidor responde, estamos online
+    if (!isOnline) { isOnline = true; updateOfflineBar(); syncQueue(); }
+  } catch (_) {
+    serverReachable = false;
+  }
+  updateServerStatus();
+}
+
+// Ping cada 30s para mantener el indicador actualizado
+setInterval(pingServer, 30000);
+
+window.addEventListener('online',  () => { isOnline = true;  updateOfflineBar(); syncQueue(); pingServer(); });
+window.addEventListener('offline', () => { isOnline = false; serverReachable = false; updateOfflineBar(); });
+
+async function enqueue(method, url, body) {
+  await idbAdd('queue', { method, url, body, ts: Date.now() });
+  // Refrescar contador inmediatamente
+  idbGetAllKeys('queue').then(keys => updatePendingChanges(keys.length));
+  updateOfflineBar();
+}
+
+async function syncQueue() {
+  if (!isOnline) return;
+  const badge = document.getElementById('sync-badge');
+  const keys  = await idbGetAllKeys('queue');
+  if (!keys.length) return;
+  if (badge) badge.classList.add('visible');
+  let synced = 0, failed = 0;
+  for (const key of keys) {
+    const op = await idbGet('queue', key);
+    if (!op) { await idbDelete('queue', key); continue; }
+    try {
+      const res = await fetch(op.url, {
+        method:  op.method,
+        headers: { 'Content-Type': 'application/json' },
+        body:    op.body ? JSON.stringify(op.body) : undefined
+      });
+      if (res.ok) { await idbDelete('queue', key); synced++; }
+      else if (res.status === 404 || res.status === 400) {
+        await idbDelete('queue', key); failed++;
+      } else break;
+    } catch (_) { break; }
+  }
+  if (badge) badge.classList.remove('visible');
+  if (synced > 0) {
+    toast(`✓ ${synced} cambio${synced !== 1 ? 's' : ''} sincronizado${synced !== 1 ? 's' : ''}`);
+    await loadAll();
+  }
+  if (failed > 0) toast(`⚠ ${failed} operación${failed !== 1 ? 'es' : ''} descartada${failed !== 1 ? 's' : ''}`);
+  // Refrescar contador — debería ser 0 si todo fue bien
+  idbGetAllKeys('queue').then(keys => updatePendingChanges(keys.length));
+  updateOfflineBar();
+}
+
+// ── Network-aware api() ────────────────────────────────────────────────────────
+async function api(method, url, body) {
+  // Offline path
+  if (!isOnline) {
+    if (method !== 'GET') {
+      await enqueue(method, url, body);
+      // Optimistic response so UI updates immediately
+      return body
+        ? { ...body, id: Date.now(), created_at: new Date().toISOString().slice(0, 10), done: false }
+        : { ok: true };
+    }
+    throw new Error('offline-get');
+  }
+  // Online path — with timeout so mobile slow networks don't hang forever
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000); // 10s timeout
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body:    body ? JSON.stringify(body) : undefined,
+      signal:  controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  } catch (err) {
+    clearTimeout(timer);
+    // If fetch failed (network gone mid-request), mark as offline and queue
+    if (err.name === 'AbortError' || err.message === 'Failed to fetch' || !navigator.onLine) {
+      isOnline = false;
+      updateOfflineBar();
+      if (method !== 'GET') {
+        await enqueue(method, url, body);
+        return body
+          ? { ...body, id: Date.now(), created_at: new Date().toISOString().slice(0, 10), done: false }
+          : { ok: true };
+      }
+    }
+    throw err;
+  }
+}
+
+// ── loadAll: try network, fall back to IDB cache ───────────────────────────────
+function showLoader() {
+  const el = document.getElementById('main');
+  if (el) el.innerHTML = '<div style="padding:3rem;text-align:center;color:var(--text-faint);font-size:13px"><div style="font-size:28px;margin-bottom:.75rem">⏳</div>Cargando datos…</div>';
+}
+
+async function loadAll() {
+  showLoader();
+  try {
+    const [v, s, sin, pin] = await Promise.all([
+      fetch(`/api/vehicles${showArchivedVehicles ? '?archived=1' : ''}`, { signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined })
+        .then(r => r.ok ? r.json() : Promise.reject(r)),
+      fetch('/api/suppliers', { signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined })
+        .then(r => r.ok ? r.json() : Promise.reject(r)),
+      fetch(`/api/siniestros${showCerrados ? '?cerrados=1' : ''}`, { signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined })
+        .then(r => r.ok ? r.json() : Promise.reject(r)),
+      fetch(`/api/pinchazos${showCerradosPinchazos ? '?cerrados=1' : ''}`, { signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined })
+        .then(r => r.ok ? r.json() : Promise.reject(r)),
+    ]);
+    vehicles   = v.map(veh => ({ ...veh, tasks: (veh.tasks || []).map(t => ({ ...t, subtasks: t.subtasks || [], photos: t.photos || [] })) }));
+    suppliers  = s;
+    siniestros = sin;
+    pinchazos  = pin;
+    serverReachable = true;
+    isOnline = true;
+    // Save to IDB cache for offline use
+    await idbSet('cache', 'vehicles',  vehicles);
+    await idbSet('cache', 'suppliers', suppliers);
+  } catch (_) {
+    // Network unavailable — load from IDB
+    serverReachable = false;
+    const cv = await idbGet('cache', 'vehicles');
+    const cs = await idbGet('cache', 'suppliers');
+    vehicles  = (cv || []).map(veh => ({ ...veh, tasks: (veh.tasks || []).map(t => ({ ...t, subtasks: t.subtasks || [], photos: t.photos || [] })) }));
+    suppliers = cs || [];
+    if (vehicles.length || suppliers.length) {
+      toast('⚠ Sin conexión — mostrando datos guardados localmente');
+    }
+  }
+  isOnline = navigator.onLine;
+  if (!selectedVehicleId && vehicles.length) selectedVehicleId = vehicles[0].id;
+  updateOfflineBar();
+  render();
+}
+
+// ── Render ─────────────────────────────────────────────────────────────────────
+function render() { renderSidebar(); renderMain(); }
+
+function renderSidebar() {
+  const el = document.getElementById('sidebar');
+
+  // Si el buscador tiene el foco, NO reconstruir el sidebar completo —
+  // solo actualizar lo que puede haber cambiado sin destruir el input.
+  const searchHasFocus = document.activeElement && document.activeElement.id === 'vehicle-search';
+  if (searchHasFocus) {
+    // Actualizar solo badges de vehículos y estado del servidor (sin tocar el input)
+    updateSidebarBadges();
+    updateServerStatus();
+    return;
+  }
+
+  const navItems = [
+    { id:'dashboard',   label:'Dashboard',   icon:'⊞' },
+    { id:'vehicles',    label:'Vehículos',   icon:'🚛' },
+    { id:'calendar',    label:'Calendario',  icon:'📅' },
+    { id:'siniestros',  label:'Siniestros',  icon:'⚠' },
+    { id:'pinchazos',   label:'Pinchazos',   icon:'🔧' },
+    { id:'suppliers',   label:'Talleres',    icon:'🏭' }
+  ];
+  const navHtml = navItems.map(n => `<button class="nav-btn ${currentPage===n.id?'active':''}" data-page="${n.id}"><span>${n.icon}</span>${n.label}</button>`).join('');
+
+  // Vehicle list — always visible in sidebar
+  let filtered = [...vehicles].sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
+  if (vehicleSearch) {
+    const q = vehicleSearch.toLowerCase();
+    filtered = filtered.filter(v => v.plate.toLowerCase().includes(q) || v.name.toLowerCase().includes(q));
+  }
+  if (vehicleOnlyPending) {
+    filtered = filtered.filter(v => v.tasks.some(t => !t.done));
+  }
+  const vehicleListHtml = filtered.map(v => {
+    const pending = v.tasks.filter(t => !t.done).length;
+    const allDone = v.tasks.length > 0 && pending === 0;
+    const isActive = currentPage === 'vehicles' && v.id === selectedVehicleId;
+    return `<div class="sidebar-item ${isActive?'active':''}" data-vid="${v.id}">
+      <div class="s-icon">${getIcon(v.icon_id).svg}</div>
+      <div class="s-info">
+        <div class="s-name">${esc(v.name)}</div>
+        <div class="s-sub">${esc(v.plate)}</div>
+      </div>
+      ${v.tasks.length > 0 ? `<span class="s-badge ${allDone?'done':''}">${allDone?'✓':pending}</span>` : ''}
+    </div>`;
+  }).join('') || '<div style="padding:1rem;font-size:13px;color:var(--text-faint);text-align:center">Sin vehículos</div>';
+
+  // Suppliers list — only on suppliers page
+  let listHtml = vehicleListHtml;
+  if (currentPage === 'suppliers') {
+    listHtml = suppliers.map(s => {
+      const st = getSupType(s.type);
+      return `<div class="sidebar-item" data-sid="${s.id}">
+        <div class="s-info">
+          <div class="s-name">${esc(s.name)}</div>
+          <div class="s-sub"><span class="supplier-type-badge ${st.cls}">${st.label}</span></div>
+        </div>
+      </div>`;
+    }).join('') || '<div style="padding:1rem;font-size:13px;color:var(--text-faint);text-align:center">Sin talleres</div>';
+  }
+
+  const addLabel = currentPage === 'vehicles'   ? '+ Nuevo vehículo'
+                 : currentPage === 'suppliers'  ? '+ Nuevo taller / proveedor'
+                 : currentPage === 'siniestros' ? '+ Nuevo siniestro'
+                 : currentPage === 'pinchazos'  ? '+ Nuevo pinchazo'
+                 : null;
+
+  el.innerHTML = `
+    <div class="sidebar-header"><h1>Mi Flota</h1><span style="font-size:10px;color:var(--text-faint);font-weight:400;letter-spacing:0.03em" id="app-version"></span></div>
+    <div class="server-status" id="server-status">
+      <span class="status-dot checking" id="status-dot"></span>
+      <span class="status-label" id="status-label">Comprobando…</span>
+    </div>
+    <div class="pending-changes" id="pending-changes" style="display:none"></div>
+    <div class="sidebar-nav">${navHtml}</div>
+    ${currentPage !== 'suppliers' ? `
+    <div class="search-bar">
+      <input type="search" id="vehicle-search" placeholder="Buscar por matrícula o nombre..." value="${esc(vehicleSearch)}" />
+    </div>
+    <div class="filter-toggle" id="toggle-pending">
+      <span style="${vehicleOnlyPending ? 'color:var(--amber);font-weight:600' : ''}">
+        ${vehicleOnlyPending ? '● Solo con tareas pendientes' : '○ Todos los vehículos'}
+      </span>
+    </div>
+    <div class="filter-toggle" id="toggle-archived" style="border-bottom:1px solid var(--border)">
+      <span style="${showArchivedVehicles ? 'color:var(--text-muted);font-weight:600' : ''}">
+        ${showArchivedVehicles ? '● Mostrando archivados' : '○ Mostrar archivados'}
+      </span>
+    </div>` : ''}
+    <div class="sidebar-list">${listHtml}</div>
+    ${addLabel ? `<button class="btn-add-sidebar" id="btn-sidebar-add">${addLabel}</button>` : ''}
+    <div class="sidebar-footer">
+      <button class="btn-export" id="btn-export">⬇ ZIP</button>
+      <button class="btn-export" id="btn-export-csv" style="color:var(--teal)">⬇ CSV</button>
+      <button class="btn-import" id="btn-import">⬆ Importar</button>
+    </div>
+  `;
+
+  el.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.onclick = () => { currentPage = btn.dataset.page; render(); };
+  });
+  // Restaurar versión (se pierde al reconstruir el sidebar)
+  fetch('/api/version').then(r => r.json()).then(d => {
+    const v = document.getElementById('app-version');
+    if (v) v.textContent = 'v' + d.version;
+  }).catch(() => {});
+  const vsEl = document.getElementById('vehicle-search');
+  if (vsEl) {
+    vsEl.oninput = e => {
+      vehicleSearch = e.target.value;
+      filterSidebarList();
+    };
+    vsEl.onkeydown = e => {
+      if (e.key === 'Escape') {
+        vehicleSearch = '';
+        vsEl.value = '';
+        filterSidebarList();
+        e.stopPropagation();
+      }
+    };
+  }
+  const tpEl = document.getElementById('toggle-pending');
+  if (tpEl) tpEl.onclick = () => { vehicleOnlyPending = !vehicleOnlyPending; render(); };
+  const taEl = document.getElementById('toggle-archived');
+  if (taEl) taEl.onclick = async () => { showArchivedVehicles = !showArchivedVehicles; await loadAll(); };
+  el.querySelectorAll('.sidebar-item[data-vid]').forEach(item => {
+    item.onclick = () => {
+      selectedVehicleId = +item.dataset.vid;
+      currentPage = 'vehicles';
+      render();
+    };
+  });
+  el.querySelectorAll('.sidebar-item[data-sid]').forEach(item => {
+    item.onclick = () => openSupplierModal(suppliers.find(s => s.id === +item.dataset.sid));
+  });
+  const sabEl = document.getElementById('btn-sidebar-add');
+  if (sabEl) sabEl.onclick = () => {
+    if (currentPage === 'vehicles')        openVehicleModal(null);
+    else if (currentPage === 'suppliers')  openSupplierModal(null);
+    else if (currentPage === 'siniestros') openSiniestroModal(null);
+    else if (currentPage === 'pinchazos')  openPinchazoModal(null);
+  };
+  document.getElementById('btn-export').onclick = exportData;
+  document.getElementById('btn-export-csv').onclick = () => { window.location.href = '/api/export?format=csv'; };
+  document.getElementById('btn-import').onclick = openImportModal;
+}
+
+function renderMain() {
+  if (currentPage === 'dashboard')  { renderDashboard();      return; }
+  if (currentPage === 'calendar')   { renderCalendar();       return; }
+  if (currentPage === 'siniestros') { renderSiniestros();     return; }
+  if (currentPage === 'pinchazos')  { renderPinchazos();      return; }
+  if (currentPage === 'suppliers')  { renderSuppliersPage();  return; }
+  renderVehiclePage();
+}
+
+// ── Vehicle page ───────────────────────────────────────────────────────────────
+function renderVehiclePage() {
+  const el = document.getElementById('main');
+  if (!selectedVehicleId || !vehicles.length) {
+    el.innerHTML = `<div class="empty-state"><div class="eicon">${TRUCK_ICONS[0].svg}</div><h2>Sin vehículos</h2><p>Añade tu primer vehículo desde la barra lateral.</p></div>`;
+    return;
+  }
+  const v = vehicles.find(x => x.id === selectedVehicleId);
+  if (!v) return;
+
+  const done    = v.tasks.filter(t => t.done).length;
+  const pending = v.tasks.length - done;
+  const pct     = v.tasks.length ? Math.round(done / v.tasks.length * 100) : 0;
+  const today   = new Date().toISOString().slice(0, 10);
+
+  // Apply filters
+  let filtered = [...v.tasks];
+  if (!showDoneTasks) filtered = filtered.filter(t => !t.done);
+  if (taskFilterPriority !== 'all') filtered = filtered.filter(t => t.priority === taskFilterPriority);
+  if (taskFilterOverdue)            filtered = filtered.filter(t => !t.done && t.date_to && t.date_to < today);
+
+  // Apply sort
+  filtered.sort((a, b) => {
+    if (a.done !== b.done) return a.done ? 1 : -1;
+    if (taskSortOrder === 'priority') {
+      return ({high:0,med:1,low:2}[a.priority]||1) - ({high:0,med:1,low:2}[b.priority]||1);
+    } else if (taskSortOrder === 'date_asc') {
+      return (a.date_to||'9999') < (b.date_to||'9999') ? -1 : 1;
+    } else if (taskSortOrder === 'date_desc') {
+      return (a.date_to||'0000') > (b.date_to||'0000') ? -1 : 1;
+    } else { // created
+      return (a.created_at||'') < (b.created_at||'') ? -1 : 1;
+    }
+  });
+
+  const overdueCount = v.tasks.filter(t => !t.done && t.date_to && t.date_to < today).length;
+
+  const taskRows = filtered.map(t => {
+    const [label, cls] = ({high:['Alta','high'], med:['Media','med'], low:['Baja','low']})[t.priority] || ['Media','med'];
+    const chip = t.supplier_name
+      ? `<span class="supplier-chip" data-tid="${t.id}">🔧 ${esc(t.supplier_name)}</span>`
+      : `<span class="supplier-chip" style="background:var(--bg);color:var(--text-faint);border:1px dashed var(--border-strong)" data-tid="${t.id}">+ Asignar taller</span>`;
+    const doneChip = t.done && t.done_at
+      ? `<span class="task-date task-done-at ${t._justDone?'task-done-at-animate':''}">✓ Realizada: ${fmtDT(t.done_at)}</span>`
+      : '';
+    const isOverdue = !t.done && t.date_to && t.date_to < today;
+    const rangeBadge = (t.date_from || t.date_to)
+      ? `<span class="task-date" style="color:${isOverdue ? 'var(--red)' : 'var(--amber)'}">${isOverdue ? '⚠' : '📅'} ${t.date_from||'?'} → ${t.date_to||'?'}${isOverdue ? ' (vencida)' : ''}</span>`
+      : '';
+    const done = v.tasks.filter(t => t.done).length;
+    const subtasks = t.subtasks || [];
+    const subDone  = subtasks.filter(s => s.done).length;
+    const subTotal = subtasks.length;
+    const subPct   = subTotal ? Math.round(subDone / subTotal * 100) : 0;
+    const subLabel = subTotal
+      ? `<span class="subtask-progress"><span class="subtask-progress-bar"><span class="subtask-progress-fill" style="width:${subPct}%"></span></span>${subDone}/${subTotal} apartados</span>`
+      : `<span style="font-size:11px;color:var(--text-faint)">Sin apartados</span>`;
+    const subItems = subtasks.map(s =>
+      `<div class="subtask-item" data-sid="${s.id}">
+        <input type="checkbox" class="subtask-check" data-sid="${s.id}" data-tid="${t.id}" ${s.done ? 'checked' : ''}>
+        <span class="subtask-text ${s.done ? 'done' : ''}">${esc(s.text)}</span>
+        <button class="subtask-del" data-sid="${s.id}" data-tid="${t.id}" title="Eliminar apartado">✕</button>
+      </div>`).join('');
+
+    const photos = t.photos || [];
+    const photoLabel = photos.length
+      ? `<span style="font-size:11px;color:var(--text-faint)">📷 ${photos.length} foto${photos.length !== 1 ? 's' : ''}</span>`
+      : `<span style="font-size:11px;color:var(--text-faint)">Sin fotos</span>`;
+    const photoThumbs = photos.map((p, idx) =>
+      `<div class="photo-thumb" data-pid="${p.id}" data-idx="${idx}" data-tid="${t.id}">
+        <img src="/uploads/${esc(p.filename)}" alt="${esc(p.caption || 'Foto')}" loading="lazy">
+        <button class="ph-del" data-pid="${p.id}" data-tid="${t.id}" title="Eliminar foto">✕</button>
+      </div>`).join('');
+
+    return `<div class="task-item ${t.done?'done-task':''}" data-tid="${t.id}">
+      <button class="check-btn ${t.done?'checked':''}" data-tid="${t.id}"></button>
+      <div class="task-body">
+        <div class="task-text">${esc(t.text)}</div>
+        <div class="task-meta">
+          <span class="task-date">📋 ${t.created_at||'—'}</span>
+          ${rangeBadge}
+          ${doneChip}
+          ${chip}
+        </div>
+      </div>
+      <span class="priority-badge ${cls}">${label}</span>
+      <button class="edit-btn" data-tid="${t.id}" title="Editar">✏</button>
+      <button class="copy-btn" data-tid="${t.id}" title="Copiar a otro vehículo">⎘</button>
+      <button class="delete-btn" data-tid="${t.id}" title="Eliminar">✕</button>
+    </div>
+    <div class="subtask-section" data-tid="${t.id}">
+      <div class="subtask-toggle" data-tid="${t.id}"><span class="st-arrow">▶</span>Apartados &nbsp;${subLabel}</div>
+      <div class="subtask-list" data-tid="${t.id}">
+        ${subItems}
+        <div class="subtask-add-row">
+          <input type="text" class="subtask-input" data-tid="${t.id}" placeholder="Nuevo apartado…" maxlength="200">
+          <button class="btn btn-sm subtask-add-btn" data-tid="${t.id}">+ Añadir</button>
+        </div>
+      </div>
+    </div>
+    <div class="photo-section" data-tid="${t.id}">
+      <div class="photo-toggle" data-tid="${t.id}"><span class="ph-arrow">▶</span>Fotos &nbsp;${photoLabel}</div>
+      <div class="photo-panel" data-tid="${t.id}">
+        <div class="photo-grid" data-tid="${t.id}">${photoThumbs}</div>
+        <div class="photo-upload-row">
+          <label class="photo-upload-label" for="photo-input-${t.id}">📷 Añadir foto</label>
+          <input type="file" id="photo-input-${t.id}" class="photo-upload-input" data-tid="${t.id}" accept="image/*" multiple>
+          <span class="photo-uploading" id="photo-uploading-${t.id}" style="display:none">Subiendo…</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  const supOpts = suppliers.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+
+  el.innerHTML = `
+    <div class="detail-header">
+      <div class="left">
+        ${getIcon(v.icon_id).svg}
+        <div>
+          <div class="detail-title">${esc(v.name)}</div>
+          <div class="detail-sub"><span>${esc(v.plate)}</span> · ${v.year}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-shrink:0">
+        <button class="btn btn-sm" id="btn-edit-v">Editar</button>
+        <button class="btn btn-sm" id="btn-archive-v" style="color:var(--text-muted)">${v.archived ? '↩ Restaurar' : '⊘ Archivar'}</button>
+        <button class="btn btn-sm" id="btn-print-v" title="Imprimir tareas pendientes">🖨 Imprimir</button>
+        <button class="btn btn-sm btn-danger" id="btn-del-v">Eliminar</button>
+      </div>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card"><div class="label">Total</div><div class="value">${v.tasks.length}</div></div>
+      <div class="stat-card pending"><div class="label">Pendientes</div><div class="value">${pending}</div></div>
+      <div class="stat-card done-stat"><div class="label">Completados</div><div class="value">${done}</div></div>
+    </div>
+    <div class="tasks-panel">
+      <div class="tasks-panel-header">
+        <h2>Tareas de mantenimiento</h2>
+        <span style="font-size:13px;color:var(--text-muted)">${pct}% completado</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+      <div class="task-filters">
+        <span style="font-size:11px;font-weight:600;color:var(--text-faint);text-transform:uppercase;letter-spacing:.05em">Prioridad:</span>
+        <button class="filter-chip ${taskFilterPriority==='all'  ?'active':''}"  data-pri="all">Todas</button>
+        <button class="filter-chip ${taskFilterPriority==='high' ?'active danger':''}" data-pri="high">Alta</button>
+        <button class="filter-chip ${taskFilterPriority==='med'  ?'active amber':''}" data-pri="med">Media</button>
+        <button class="filter-chip ${taskFilterPriority==='low'  ?'active green':''}" data-pri="low">Baja</button>
+        <div class="filter-sep"></div>
+        <button class="filter-chip ${taskFilterOverdue?'active danger':''}" id="filter-overdue">
+          ⚠ Vencidas${overdueCount > 0 ? ` <span style="background:rgba(255,255,255,.25);border-radius:6px;padding:0 5px">${overdueCount}</span>` : ''}
+        </button>
+        <div class="filter-sep"></div>
+        <span style="font-size:11px;font-weight:600;color:var(--text-faint);text-transform:uppercase;letter-spacing:.05em">Orden:</span>
+        <button class="filter-chip ${taskSortOrder==='priority'  ?'active':''}" data-sort="priority">Prioridad</button>
+        <button class="filter-chip ${taskSortOrder==='date_asc'  ?'active':''}" data-sort="date_asc">Fecha ↑</button>
+        <button class="filter-chip ${taskSortOrder==='date_desc' ?'active':''}" data-sort="date_desc">Fecha ↓</button>
+        <button class="filter-chip ${taskSortOrder==='created'   ?'active':''}" data-sort="created">Creación</button>
+        <span class="filter-count">${filtered.length} de ${showDoneTasks ? v.tasks.length : v.tasks.filter(t=>!t.done).length} tarea${v.tasks.length!==1?'s':''}</span>
+        <button class="filter-chip ${showDoneTasks?'active':''}" id="filter-show-done">✓ ${v.tasks.filter(t=>t.done).length} completadas</button>
+      </div>
+      <div id="task-list">
+        ${taskRows || '<div class="no-tasks">' + (taskFilterPriority !== 'all' || taskFilterOverdue ? 'Sin tareas con ese filtro.' : 'Sin tareas. Añade la primera tarea abajo.') + '</div>'}
+      </div>
+      <div class="add-task-form">
+        <div class="form-field">
+          <label>Descripción</label>
+          <textarea id="new-task-text" placeholder="Ej: Cambio de aceite y filtros — describe la incidencia aquí..." rows="1"></textarea>
+        </div>
+        <div class="form-field">
+          <label>Prioridad</label>
+          <select id="new-task-priority">
+            <option value="high">Alta</option>
+            <option value="med" selected>Media</option>
+            <option value="low">Baja</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Desde</label>
+          <input type="date" id="new-task-from" />
+        </div>
+        <div class="form-field">
+          <label>Hasta</label>
+          <input type="date" id="new-task-to" />
+        </div>
+        <div class="form-field">
+          <label style="display:flex;align-items:center;justify-content:space-between">
+            Taller
+            <span id="btn-new-supplier-inline" title="Crear nuevo taller" style="color:var(--blue);cursor:pointer;font-size:11px;font-weight:600;text-transform:none;letter-spacing:0">+ Nuevo</span>
+          </label>
+          <select id="new-task-supplier">
+            <option value="">— Sin asignar —</option>
+            ${supOpts}
+          </select>
+        </div>
+        <div class="form-field">
+          <label>&nbsp;</label>
+          <button class="btn btn-primary btn-sm" id="btn-add-task" style="white-space:nowrap">+ Añadir</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('btn-edit-v').onclick    = () => openVehicleModal(v);
+  document.getElementById('btn-archive-v').onclick  = () => archiveVehicle(v);
+  document.getElementById('btn-print-v').onclick    = () => printTasks([v]);
+  document.getElementById('btn-del-v').onclick      = () => deleteVehicle(v);
+  document.getElementById('btn-add-task').onclick = addTask;
+  const taskTextEl = document.getElementById('new-task-text');
+  if (taskTextEl) {
+    taskTextEl.onkeydown = e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addTask(); }
+    };
+    taskTextEl.oninput = () => {
+      taskTextEl.style.height = 'auto';
+      taskTextEl.style.height = Math.min(taskTextEl.scrollHeight, 120) + 'px';
+    };
+  }
+  const btnNSI = document.getElementById('btn-new-supplier-inline');
+  if (btnNSI) btnNSI.onclick = () => {
+    const sel = document.getElementById('new-task-supplier');
+    openSupplierModalThenSelect(sel);
+  };
+
+  el.querySelectorAll('[data-pri]').forEach(btn => {
+    btn.onclick = () => { taskFilterPriority = btn.dataset.pri; render(); };
+  });
+  el.querySelectorAll('[data-sort]').forEach(btn => {
+    btn.onclick = () => { taskSortOrder = btn.dataset.sort; render(); };
+  });
+  const foEl = document.getElementById('filter-overdue');
+  if (foEl) foEl.onclick = () => { taskFilterOverdue = !taskFilterOverdue; render(); };
+  const fdEl = document.getElementById('filter-show-done');
+  if (fdEl) fdEl.onclick = () => { showDoneTasks = !showDoneTasks; render(); };
+
+  el.querySelectorAll('.check-btn').forEach(btn    => btn.onclick = () => toggleTask(+btn.dataset.tid));
+  el.querySelectorAll('.edit-btn').forEach(btn     => btn.onclick = () => openEditTaskModal(+btn.dataset.tid));
+  el.querySelectorAll('.copy-btn').forEach(btn     => btn.onclick = () => openCopyTaskModal(+btn.dataset.tid));
+  el.querySelectorAll('.delete-btn').forEach(btn   => btn.onclick = () => deleteTask(+btn.dataset.tid));
+  el.querySelectorAll('.supplier-chip').forEach(chip => chip.onclick = () => openTaskSupplierModal(+chip.dataset.tid));
+
+  // ── Subtask listeners ─────────────────────────────────────────────────────
+  el.querySelectorAll('.subtask-toggle').forEach(toggle => {
+    toggle.onclick = () => {
+      const list = el.querySelector(`.subtask-list[data-tid="${toggle.dataset.tid}"]`);
+      toggle.classList.toggle('open', list.classList.toggle('open'));
+    };
+  });
+  el.querySelectorAll('.subtask-check').forEach(cb => {
+    cb.onchange = async () => {
+      const sid = +cb.dataset.sid, tid = +cb.dataset.tid;
+      const t   = vehicles.find(x => x.id === selectedVehicleId).tasks.find(x => x.id === tid);
+      const sub = t.subtasks.find(x => x.id === sid);
+      // Optimistic
+      sub.done   = cb.checked;
+      sub.done_at = cb.checked ? new Date().toISOString() : null;
+      render();
+      try {
+        const updated = await api('PUT', `/api/subtasks/${sid}`, { text: sub.text, done: cb.checked });
+        Object.assign(sub, updated);
+      } catch (_) {
+        sub.done = !cb.checked;
+        render();
+        toast('⚠ No se pudo guardar — sin conexión');
+      }
+    };
+  });
+  el.querySelectorAll('.subtask-del').forEach(btn => {
+    btn.onclick = async () => {
+      const sid = +btn.dataset.sid, tid = +btn.dataset.tid;
+      const t = vehicles.find(x => x.id === selectedVehicleId).tasks.find(x => x.id === tid);
+      t.subtasks = t.subtasks.filter(x => x.id !== sid);
+      render();
+      await api('DELETE', `/api/subtasks/${sid}`);
+    };
+  });
+  el.querySelectorAll('.subtask-add-btn').forEach(btn => btn.onclick = () => addSubtask(+btn.dataset.tid));
+  el.querySelectorAll('.subtask-input').forEach(input => {
+    input.onkeydown = e => { if (e.key === 'Enter') addSubtask(+input.dataset.tid); };
+  });
+
+  // ── Photo listeners ───────────────────────────────────────────────────────
+  el.querySelectorAll('.photo-toggle').forEach(toggle => {
+    toggle.onclick = () => {
+      const panel = el.querySelector(`.photo-panel[data-tid="${toggle.dataset.tid}"]`);
+      toggle.classList.toggle('open', panel.classList.toggle('open'));
+    };
+  });
+  el.querySelectorAll('.photo-upload-input').forEach(input => {
+    input.onchange = async () => {
+      const tid = +input.dataset.tid, files = [...input.files];
+      if (!files.length) return;
+      const loading = document.getElementById(`photo-uploading-${tid}`);
+      if (loading) loading.style.display = 'inline';
+      const t = vehicles.find(x => x.id === selectedVehicleId).tasks.find(x => x.id === tid);
+      if (!t.photos) t.photos = [];
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('photo', file);
+        try {
+          const res = await fetch(`/api/tasks/${tid}/photos`, { method: 'POST', body: fd });
+          const photo = await res.json();
+          if (res.ok) t.photos.push(photo);
+        } catch (_) { toast('Error al subir la foto'); }
+      }
+      if (loading) loading.style.display = 'none';
+      input.value = '';
+      render();
+      requestAnimationFrame(() => {
+        const panel  = document.querySelector(`.photo-panel[data-tid="${tid}"]`);
+        const toggle = document.querySelector(`.photo-toggle[data-tid="${tid}"]`);
+        if (panel)  panel.classList.add('open');
+        if (toggle) toggle.classList.add('open');
+      });
+    };
+  });
+  el.querySelectorAll('.ph-del').forEach(btn => {
+    btn.onclick = async e => {
+      e.stopPropagation();
+      const pid = +btn.dataset.pid, tid = +btn.dataset.tid;
+      const t = vehicles.find(x => x.id === selectedVehicleId).tasks.find(x => x.id === tid);
+      t.photos = t.photos.filter(p => p.id !== pid);
+      render();
+      requestAnimationFrame(() => {
+        const panel  = document.querySelector(`.photo-panel[data-tid="${tid}"]`);
+        const toggle = document.querySelector(`.photo-toggle[data-tid="${tid}"]`);
+        if (panel)  panel.classList.add('open');
+        if (toggle) toggle.classList.add('open');
+      });
+      await api('DELETE', `/api/photos/${pid}`);
+    };
+  });
+  el.querySelectorAll('.photo-thumb').forEach(thumb => {
+    thumb.onclick = e => {
+      if (e.target.classList.contains('ph-del')) return;
+      const tid = +thumb.dataset.tid, idx = +thumb.dataset.idx;
+      const t = vehicles.find(x => x.id === selectedVehicleId).tasks.find(x => x.id === tid);
+      openLightbox(t.photos, idx);
+    };
+  });
+}
+
+// ── Suppliers page ─────────────────────────────────────────────────────────────
+
+// ── Dashboard ──────────────────────────────────────────────────────────────────
+function renderDashboard() {
+  const el = document.getElementById('main');
+  const today = new Date().toISOString().slice(0, 10);
+  const in30  = new Date(Date.now() + 30*24*60*60*1000).toISOString().slice(0, 10);
+
+  // All tasks enriched with vehicle info
+  const allTasks = [];
+  [...vehicles].sort((a,b) => a.name.localeCompare(b.name,'es',{sensitivity:'base'}))
+    .forEach(v => v.tasks.forEach(t =>
+      allTasks.push({ ...t, vehicleName: v.name, vehiclePlate: v.plate, vehicleId: v.id, iconId: v.icon_id })
+    ));
+
+  const overdue       = allTasks.filter(t => !t.done && t.date_to && t.date_to < today).sort((a,b) => a.date_to > b.date_to ? 1 : -1);
+  const upcoming      = allTasks.filter(t => !t.done && t.date_to && t.date_to >= today && t.date_to <= in30).sort((a,b) => a.date_to > b.date_to ? 1 : -1);
+  const totalPending  = allTasks.filter(t => !t.done).length;
+  const totalDone     = allTasks.filter(t =>  t.done).length;
+
+  // Vehicles ranked by incidences
+  const vRanked = vehicles.map(v => ({
+    ...v,
+    pendingCount: v.tasks.filter(t => !t.done).length,
+    overdueCount: v.tasks.filter(t => !t.done && t.date_to && t.date_to < today).length,
+  })).filter(v => v.tasks.length > 0)
+     .sort((a,b) => b.overdueCount - a.overdueCount || b.pendingCount - a.pendingCount)
+     .slice(0, 6);
+
+  const maxPending = Math.max(1, ...vRanked.map(v => v.pendingCount));
+
+  // Suppliers ranked by pending tasks
+  const suppliersWithTasks = suppliers.map(s => {
+    const pending     = allTasks.filter(t => !t.done && t.supplier_id === s.id);
+    const overdueCount = pending.filter(t => t.date_to && t.date_to < today).length;
+    return { ...s, pending, overdueCount };
+  }).filter(s => s.pending.length > 0)
+    .sort((a,b) => b.overdueCount - a.overdueCount || b.pending.length - a.pending.length);
+
+  const unassigned = allTasks.filter(t => !t.done && !t.supplier_id);
+
+  // ── Row builders ────────────────────────────────────────────────────────────
+  const priMap = { high: ['Alta','high'], med: ['Media','med'], low: ['Baja','low'] };
+
+  function taskRow(t, showDate) {
+    const [label, cls] = priMap[t.priority] || ['Media','med'];
+    const dateStr = showDate && t.date_to
+      ? `<span style="font-size:11px;color:${t.date_to < today ? 'var(--red)' : 'var(--amber)'}">&#128197; ${t.date_to}</span>`
+      : '';
+    return `<div class="dash-row" style="cursor:pointer" data-goto="${t.vehicleId}">
+      <div class="dr-left">
+        <div class="dr-title">${esc(t.text)}</div>
+        <div class="dr-sub">${getIcon(t.iconId).svg.replace(/width="[0-9]+"/, 'width="28"').replace(/height="[0-9]+"/, 'height="19"')} &nbsp;${esc(t.vehicleName)} &nbsp;&middot;&nbsp; <span style="font-family:monospace">${esc(t.vehiclePlate)}</span> &nbsp;${dateStr}</div>
+      </div>
+      <span class="dr-badge priority-badge ${cls}">${label}</span>
+      <span class="dr-link">Ver &#8594;</span>
+    </div>`;
+  }
+
+  function vehicleRow(v) {
+    const pct = Math.round(v.pendingCount / maxPending * 100);
+    return `<div class="dash-row-vehicle" style="cursor:pointer" data-goto="${v.id}">
+      <div style="display:flex;align-items:center">${getIcon(v.icon_id).svg.replace(/width="[0-9]+"/, 'width="32"').replace(/height="[0-9]+"/, 'height="22"')}</div>
+      <div class="dr-left">
+        <div class="dr-title">${esc(v.name)}</div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:3px">
+          <span style="font-family:monospace;font-size:11px;color:var(--text-faint)">${esc(v.plate)}</span>
+          <div class="dash-bar" style="flex:1"><div class="dash-bar-fill" style="width:${pct}%;background:${v.overdueCount > 0 ? 'var(--red)' : 'var(--amber)'}"></div></div>
+        </div>
+      </div>
+      ${v.overdueCount > 0 ? `<span class="dr-badge" style="background:var(--red-light);color:var(--red);white-space:nowrap">&#9888; ${v.overdueCount} vencida${v.overdueCount!==1?'s':''}</span>` : '<span></span>'}
+      <span class="dr-badge" style="background:var(--amber-light);color:var(--amber);white-space:nowrap">${v.pendingCount} pendiente${v.pendingCount!==1?'s':''}</span>
+      <span class="dr-link">Ver &#8594;</span>
+    </div>`;
+  }
+
+  function supTaskRows(tasks) {
+    return tasks.slice(0, 6).map(t => {
+      const [label, cls] = priMap[t.priority] || ['Media','med'];
+      const isOv = t.date_to && t.date_to < today;
+      const dateHtml = t.date_to
+        ? `<span class="sct-date" style="color:${isOv ? 'var(--red)' : 'var(--amber)'}">${isOv ? '&#9888;' : '&#128197;'} ${t.date_to}</span>`
+        : '<span></span>';
+      return `<div class="sup-card-task" data-goto="${t.vehicleId}">
+        <div class="sct-text">
+          <div class="sct-main">${esc(t.text)}</div>
+          <div class="sct-sub">${esc(t.vehiclePlate)} &nbsp;&middot;&nbsp; ${esc(t.vehicleName)}</div>
+        </div>
+        ${dateHtml}
+        <span class="priority-badge ${cls}" style="font-size:10px;padding:1px 6px">${label}</span>
+      </div>`;
+    }).join('');
+  }
+
+  function supplierCard(s) {
+    const icons = { taller:'&#128295;', proveedor:'&#128230;', concesionario:'&#127970;', otro:'&#128297;' };
+    const icon = icons[s.type] || '&#128295;';
+    const more = s.pending.length > 6
+      ? `<span class="sup-card-more">+ ${s.pending.length - 6} tarea${s.pending.length-6!==1?'s':''} m&aacute;s</span>`
+      : '';
+    return `<div class="sup-card">
+      <div class="sup-card-header">
+        <span class="sc-icon">${icon}</span>
+        <div>
+          <div class="sc-name">${esc(s.name)}</div>
+          <div class="sc-meta">${getSupType(s.type).label}${s.phone ? ' &nbsp;&middot;&nbsp; &#128222; ' + esc(s.phone) : ''}</div>
+        </div>
+        <div class="sc-counts">
+          <span class="dr-badge" style="background:var(--amber-light);color:var(--amber)">${s.pending.length} pendiente${s.pending.length!==1?'s':''}</span>
+          ${s.overdueCount > 0 ? `<span class="dr-badge" style="background:var(--red-light);color:var(--red)">&#9888; ${s.overdueCount} vencida${s.overdueCount!==1?'s':''}</span>` : ''}
+        </div>
+      </div>
+      ${supTaskRows(s.pending)}
+      ${more}
+    </div>`;
+  }
+
+  function unassignedBlock() {
+    if (!unassigned.length) return '';
+    const items = unassigned.slice(0, 4).map(t => {
+      const [label, cls] = priMap[t.priority] || ['Media','med'];
+      const isOv = t.date_to && t.date_to < today;
+      const dateHtml = t.date_to
+        ? `<span class="sct-date" style="color:${isOv ? 'var(--red)' : 'var(--amber)'}">${isOv ? '&#9888;' : '&#128197;'} ${t.date_to}</span>`
+        : '<span></span>';
+      return `<div class="sup-card-task" data-goto="${t.vehicleId}">
+        <div class="sct-text">
+          <div class="sct-main">${esc(t.text)}</div>
+          <div class="sct-sub">${esc(t.vehiclePlate)} &nbsp;&middot;&nbsp; ${esc(t.vehicleName)}</div>
+        </div>
+        ${dateHtml}
+        <span class="priority-badge ${cls}" style="font-size:10px;padding:1px 6px">${label}</span>
+      </div>`;
+    }).join('');
+    const more = unassigned.length > 4
+      ? `<span class="sup-card-more">+ ${unassigned.length - 4} tarea${unassigned.length-4!==1?'s':''} m&aacute;s sin asignar</span>`
+      : '';
+    return `<div class="sup-unassigned">
+      <div class="sup-unassigned-header">
+        <h4>&#10067; Sin taller asignado &nbsp;<span style="font-size:11px;font-weight:400;color:var(--text-faint)">${unassigned.length} tarea${unassigned.length!==1?'s':''}</span></h4>
+        <span style="font-size:11px;color:var(--text-faint)">Asigna un taller desde la ficha del veh&iacute;culo</span>
+      </div>
+      ${items}
+      ${more}
+    </div>`;
+  }
+
+  const supPanelCount = suppliersWithTasks.length + (unassigned.length > 0 ? 1 : 0);
+
+  // ── Render ───────────────────────────────────────────────────────────────────
+  el.innerHTML =
+    `<div class="page-header">
+      <div>
+        <h1>Dashboard</h1>
+        <p style="font-size:13px;color:var(--text-muted);margin-top:3px">${new Date().toLocaleDateString('es-ES', { weekday:'long', year:'numeric', month:'long', day:'numeric' })}</p>
+      </div>
+      <button class="btn btn-sm" id="btn-print-all" title="Imprimir tareas pendientes de toda la flota">🖨 Imprimir flota</button>
+    </div>
+    <div class="dash-kpi-row">
+      <div class="kpi-card"><div class="kpi-label">Veh&iacute;culos</div><div class="kpi-value">${vehicles.length}</div></div>
+      <div class="kpi-card kpi-amber kpi-clickable" data-kpi="pending" title="Ver tareas pendientes"><div class="kpi-label">Tareas pendientes</div><div class="kpi-value">${totalPending}</div><div class="kpi-hint">Ver todas →</div></div>
+      <div class="kpi-card kpi-red kpi-clickable" data-kpi="overdue" title="Ver tareas vencidas"><div class="kpi-label">Vencidas</div><div class="kpi-value">${overdue.length}</div><div class="kpi-hint">Ver todas →</div></div>
+      <div class="kpi-card kpi-green kpi-clickable" data-kpi="done" title="Ver tareas completadas"><div class="kpi-label">Completadas</div><div class="kpi-value">${totalDone}</div><div class="kpi-hint">Ver todas →</div></div>
+    </div>
+    <div class="dash-grid">
+      <div class="dash-panel">
+        <div class="dash-panel-header">
+          <h3>&#9888; Tareas vencidas</h3>
+          <span class="count">${overdue.length}</span>
+        </div>
+        ${overdue.length ? overdue.slice(0,8).map(t => taskRow(t, true)).join('') : '<div class="dash-empty">Sin tareas vencidas &#127881;</div>'}
+      </div>
+      <div class="dash-panel">
+        <div class="dash-panel-header">
+          <h3>&#128197; Pr&oacute;ximas (30 d&iacute;as)</h3>
+          <span class="count amber">${upcoming.length}</span>
+        </div>
+        ${upcoming.length ? upcoming.slice(0,8).map(t => taskRow(t, true)).join('') : '<div class="dash-empty">Sin revisiones pr&oacute;ximas</div>'}
+      </div>
+      <div class="dash-panel full">
+        <div class="dash-panel-header">
+          <h3>&#128667; Veh&iacute;culos con m&aacute;s incidencias</h3>
+          <span class="count ok">${vRanked.length} veh&iacute;culo${vRanked.length!==1?'s':''}</span>
+        </div>
+        ${vRanked.length ? vRanked.map(v => vehicleRow(v)).join('') : '<div class="dash-empty">Sin tareas registradas</div>'}
+      </div>
+      <div class="dash-panel full">
+        <div class="dash-panel-header">
+          <h3>&#128295; Tareas pendientes por taller</h3>
+          <span class="count amber">${supPanelCount} proveedor${supPanelCount!==1?'es':''}</span>
+        </div>
+        ${suppliersWithTasks.length || unassigned.length
+          ? `<div class="sup-cards-grid">${suppliersWithTasks.map(s => supplierCard(s)).join('')}</div>${unassignedBlock()}`
+          : '<div class="dash-empty">Sin tareas pendientes asignadas a talleres</div>'}
+      </div>
+    </div>`;
+
+  el.querySelectorAll('[data-goto]').forEach(row => {
+    row.onclick = () => { selectedVehicleId = +row.dataset.goto; currentPage = 'vehicles'; render(); };
+  });
+  el.querySelectorAll('.kpi-clickable[data-kpi]').forEach(card => {
+    card.onclick = () => openTaskListModal(card.dataset.kpi);
+  });
+  const btnPrintAll = document.getElementById('btn-print-all');
+  if (btnPrintAll) btnPrintAll.onclick = () => printTasks(vehicles);
+}
+
+// ── Print tasks ───────────────────────────────────────────────────────────────
+function printTasks(vehicleList) {
+  const today      = new Date().toISOString().slice(0, 10);
+  const todayLabel = new Date().toLocaleDateString('es-ES', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+  const priLabel   = { high: 'Alta', med: 'Media', low: 'Baja' };
+  const priColor   = { high: '#c0392b', med: '#e67e22', low: '#7f8c8d' };
+
+  // Solo vehículos con tareas pendientes, ordenados alfabéticamente
+  const toPrint = vehicleList
+    .map(v => ({ ...v, pending: v.tasks.filter(t => !t.done) }))
+    .filter(v => v.pending.length > 0)
+    .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
+
+  if (!toPrint.length) {
+    toast('No hay tareas pendientes para imprimir');
+    return;
+  }
+
+  const vehicleBlocks = toPrint.map(v => {
+    const supMap = Object.fromEntries(suppliers.map(s => [s.id, s.name]));
+    const rows = v.pending
+      .sort((a, b) => ({ high:0, med:1, low:2 }[a.priority]||1) - ({ high:0, med:1, low:2 }[b.priority]||1))
+      .map((t, i) => {
+        const sup     = t.supplier_id ? supMap[t.supplier_id] || '' : '';
+        const dateStr = t.date_from || t.date_to
+          ? `${t.date_from || '—'} → ${t.date_to || '—'}`
+          : '';
+        const overdue = t.date_to && t.date_to < today ? ' ⚠ VENCIDA' : '';
+        const subs    = (t.subtasks || []).filter(s => !s.done);
+        const subHtml = subs.length
+          ? `<ul style="margin:4px 0 0 16px;padding:0;font-size:11px;color:#555">${subs.map(s => `<li>${s.text}</li>`).join('')}</ul>`
+          : '';
+        return `<tr style="background:${i % 2 === 0 ? '#fff' : '#f9f9f9'}">
+          <td style="padding:7px 8px;vertical-align:top;width:20px;text-align:center;color:${priColor[t.priority]};font-weight:700;font-size:12px">${priLabel[t.priority]||t.priority}</td>
+          <td style="padding:7px 8px;vertical-align:top">
+            <span style="font-size:13px;font-weight:500">${t.text}</span>${overdue ? `<span style="color:#c0392b;font-size:11px;font-weight:600;margin-left:6px">${overdue}</span>` : ''}
+            ${subHtml}
+          </td>
+          <td style="padding:7px 8px;vertical-align:top;font-size:11px;color:#555;white-space:nowrap">${dateStr}</td>
+          <td style="padding:7px 8px;vertical-align:top;font-size:11px;color:#555">${sup}</td>
+          <td style="padding:7px 8px;vertical-align:top;width:40px;border:1px solid #ccc;text-align:center">&nbsp;</td>
+        </tr>`;
+      }).join('');
+
+    return `<div style="margin-bottom:28px;page-break-inside:avoid">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;border-bottom:2px solid #2c3e50;padding-bottom:6px">
+        <div>
+          <div style="font-size:16px;font-weight:700;color:#2c3e50">${v.name}</div>
+          <div style="font-size:12px;color:#7f8c8d;font-family:monospace;margin-top:1px">${v.plate} · ${v.year}</div>
+        </div>
+        <div style="margin-left:auto;font-size:12px;color:#7f8c8d">${v.pending.length} tarea${v.pending.length !== 1 ? 's' : ''} pendiente${v.pending.length !== 1 ? 's' : ''}</div>
+      </div>
+      <table style="width:100%;border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px">
+        <thead>
+          <tr style="background:#2c3e50;color:white">
+            <th style="padding:6px 8px;text-align:left;font-size:11px;font-weight:600">PRIORIDAD</th>
+            <th style="padding:6px 8px;text-align:left;font-size:11px;font-weight:600">TAREA</th>
+            <th style="padding:6px 8px;text-align:left;font-size:11px;font-weight:600">FECHAS</th>
+            <th style="padding:6px 8px;text-align:left;font-size:11px;font-weight:600">TALLER</th>
+            <th style="padding:6px 8px;text-align:center;font-size:11px;font-weight:600">✓</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+  }).join('');
+
+  const totalPending = toPrint.reduce((a, v) => a + v.pending.length, 0);
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Tareas pendientes — Mi Flota</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; font-size: 13px; color: #2c3e50; padding: 20px 24px; }
+    @media print {
+      body { padding: 10px 16px; }
+      @page { size: A4; margin: 15mm 12mm; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Cabecera del informe -->
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:20px;border-bottom:3px solid #2c3e50;padding-bottom:10px">
+    <div>
+      <div style="font-size:22px;font-weight:700;color:#2c3e50">Mi Flota — Tareas pendientes</div>
+      <div style="font-size:12px;color:#7f8c8d;margin-top:3px">${todayLabel}</div>
+    </div>
+    <div style="text-align:right;font-size:12px;color:#7f8c8d">
+      <div>${toPrint.length} vehículo${toPrint.length !== 1 ? 's' : ''}</div>
+      <div>${totalPending} tarea${totalPending !== 1 ? 's' : ''} pendiente${totalPending !== 1 ? 's' : ''}</div>
+    </div>
+  </div>
+
+  <!-- Bloques por vehículo -->
+  ${vehicleBlocks}
+
+  <!-- Pie -->
+  <div style="margin-top:20px;padding-top:8px;border-top:1px solid #ddd;font-size:10px;color:#aaa;display:flex;justify-content:space-between" class="no-print">
+    <span>Mi Flota v${document.querySelector('.sidebar-header span') ? document.querySelector('.sidebar-header span').textContent : ''}</span>
+    <span>Impreso: ${new Date().toLocaleString('es-ES')}</span>
+  </div>
+
+  <div class="no-print" style="margin-top:16px;text-align:center">
+    <button onclick="window.print()" style="background:#2c3e50;color:white;border:none;padding:10px 24px;border-radius:6px;font-size:14px;cursor:pointer;font-family:Arial">🖨 Imprimir</button>
+    <button onclick="window.close()" style="background:#eee;color:#333;border:none;padding:10px 24px;border-radius:6px;font-size:14px;cursor:pointer;font-family:Arial;margin-left:8px">Cerrar</button>
+  </div>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=900,height=700');
+  if (!win) { toast('Permite las ventanas emergentes para imprimir'); return; }
+  win.document.write(html);
+  win.document.close();
+  // Pequeño delay para que cargue antes de llamar al diálogo de impresión
+  setTimeout(() => win.print(), 400);
+}
+
+// ── Task list modal (desde KPI cards del dashboard) ───────────────────────────
+function openTaskListModal(type) {
+  const today = new Date().toISOString().slice(0, 10);
+
+  // Enriquecer todas las tareas con info del vehículo
+  const all = [];
+  vehicles.forEach(v => v.tasks.forEach(t =>
+    all.push({ ...t, subtasks: t.subtasks || [], photos: t.photos || [],
+               vehicleName: v.name, vehiclePlate: v.plate, vehicleId: v.id, iconId: v.icon_id })
+  ));
+
+  const configs = {
+    pending: { title: 'Tareas pendientes',  color: 'var(--amber)', tasks: all.filter(t => !t.done) },
+    overdue: { title: 'Tareas vencidas',    color: 'var(--red)',   tasks: all.filter(t => !t.done && t.date_to && t.date_to < today).sort((a,b) => a.date_to > b.date_to ? 1:-1) },
+    done:    { title: 'Tareas completadas', color: 'var(--green)', tasks: all.filter(t =>  t.done).sort((a,b) => (b.done_at||'') > (a.done_at||'') ? 1:-1) },
+  };
+  const cfg = configs[type];
+  if (!cfg) return;
+
+  // Estado local del modal — permite filtrar y marcar sin cerrar
+  let filterVehicle = 'all';
+  let filterPriority = 'all';
+  let localTasks = cfg.tasks.map(t => ({ ...t })); // copia para optimistic updates
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  document.body.appendChild(overlay);
+
+  function renderModal() {
+    const uniqueVehicles = [...new Map(cfg.tasks.map(t => [t.vehicleId, { id: t.vehicleId, name: t.vehicleName }])).values()]
+      .sort((a,b) => a.name.localeCompare(b.name,'es',{sensitivity:'base'}));
+
+    let shown = localTasks;
+    if (filterVehicle !== 'all')   shown = shown.filter(t => t.vehicleId === +filterVehicle);
+    if (filterPriority !== 'all')  shown = shown.filter(t => t.priority === filterPriority);
+
+    const vOpts = uniqueVehicles.map(v =>
+      `<option value="${v.id}" ${filterVehicle==v.id?'selected':''}>${esc(v.name)}</option>`).join('');
+
+    const rows = shown.length ? shown.map(t => {
+      const pri = { high:'Alta', med:'Media', low:'Baja' }[t.priority] || t.priority;
+      const priColor = { high:'var(--red)', med:'var(--amber)', low:'var(--text-faint)' }[t.priority] || '';
+      const dateStr = t.date_to
+        ? `<span style="color:${t.date_to < today && !t.done ? 'var(--red)' : 'var(--text-faint)'}">📅 ${t.date_to}</span>`
+        : '';
+      const doneAt = t.done && t.done_at ? `<span style="color:var(--green)">✓ ${t.done_at.slice(0,10)}</span>` : '';
+      return `<div class="tml-item ${t.done?'is-done':''}" data-tid="${t.id}" data-vid="${t.vehicleId}">
+        <input type="checkbox" class="tml-check" data-tid="${t.id}" data-vid="${t.vehicleId}" ${t.done?'checked':''} title="${t.done?'Marcar como pendiente':'Marcar como realizada'}">
+        <div class="tml-body">
+          <div class="tml-text ${t.done?'done':''}">${esc(t.text)}</div>
+          <div class="tml-vehicle">
+            🚛 ${esc(t.vehicleName)}
+            <span style="font-family:monospace;color:var(--text-faint)">${esc(t.vehiclePlate)}</span>
+            <span style="color:${priColor}">${pri}</span>
+          </div>
+          <div class="tml-dates">${dateStr} ${doneAt}</div>
+        </div>
+        <button class="tml-goto" data-vid="${t.vehicleId}" title="Ir al vehículo">Abrir →</button>
+      </div>`;
+    }).join('') : `<div class="tml-empty">Sin tareas en esta categoría</div>`;
+
+    overlay.innerHTML = `<div class="modal task-modal">
+      <h2 style="color:${cfg.color}">${cfg.title}</h2>
+      <div class="task-modal-meta">${shown.length} de ${localTasks.length} tarea${localTasks.length!==1?'s':''}</div>
+      <div class="task-modal-filters">
+        <select id="tml-filter-v" style="font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-family:inherit">
+          <option value="all" ${filterVehicle==='all'?'selected':''}>Todos los vehículos</option>
+          ${vOpts}
+        </select>
+        <select id="tml-filter-p" style="font-size:12px;padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-family:inherit">
+          <option value="all" ${filterPriority==='all'?'selected':''}>Todas las prioridades</option>
+          <option value="high" ${filterPriority==='high'?'selected':''}>Alta</option>
+          <option value="med"  ${filterPriority==='med'?'selected':''}>Media</option>
+          <option value="low"  ${filterPriority==='low'?'selected':''}>Baja</option>
+        </select>
+      </div>
+      <div class="task-modal-list">${rows}</div>
+      <div class="modal-footer">
+        <button class="btn btn-sm" id="tml-close">Cerrar</button>
+      </div>
+    </div>`;
+
+    // Filtros
+    overlay.querySelector('#tml-filter-v').onchange = e => { filterVehicle  = e.target.value; renderModal(); };
+    overlay.querySelector('#tml-filter-p').onchange = e => { filterPriority = e.target.value; renderModal(); };
+    overlay.querySelector('#tml-close').onclick = () => overlay.remove();
+    overlay.onclick = e => { if (e.target === overlay && !isInputFocused()) overlay.remove(); };
+
+    // Checkboxes — optimistic toggle
+    overlay.querySelectorAll('.tml-check').forEach(cb => {
+      cb.onchange = async () => {
+        const tid = +cb.dataset.tid;
+        const vid = +cb.dataset.vid;
+        const localT = localTasks.find(t => t.id === tid);
+        if (!localT) return;
+
+        // Optimistic update en modal y en vehicles[]
+        localT.done    = cb.checked;
+        localT.done_at = cb.checked ? new Date().toISOString() : null;
+        const veh = vehicles.find(x => x.id === vid);
+        if (veh) {
+          const realT = veh.tasks.find(x => x.id === tid);
+          if (realT) { realT.done = cb.checked; realT.done_at = localT.done_at; }
+        }
+        renderModal();
+
+        try {
+          const payload = { ...localT, done: cb.checked };
+          const updated = await api('PUT', `/api/tasks/${tid}`, payload);
+          Object.assign(localT, { done: updated.done, done_at: updated.done_at });
+          if (veh) {
+            const realT = veh.tasks.find(x => x.id === tid);
+            if (realT) { realT.done = updated.done; realT.done_at = updated.done_at; }
+          }
+        } catch (_) {
+          // Revertir si falla
+          localT.done = !cb.checked;
+          localT.done_at = null;
+          renderModal();
+          toast('⚠ No se pudo guardar — sin conexión');
+        }
+      };
+    });
+
+    // Botón "Abrir →" — navega al vehículo y cierra el modal
+    overlay.querySelectorAll('.tml-goto').forEach(btn => {
+      btn.onclick = () => {
+        selectedVehicleId = +btn.dataset.vid;
+        currentPage = 'vehicles';
+        overlay.remove();
+        render();
+      };
+    });
+  }
+
+  renderModal();
+}
+
+// ── Siniestros page ────────────────────────────────────────────────────────────
+function renderSiniestros() {
+  const el = document.getElementById('main');
+  const vMap = Object.fromEntries(vehicles.map(v => [v.id, v]));
+
+  const cards = siniestros.length ? siniestros.map(s => {
+    const v = vMap[s.vehicle_id] || {};
+    return `<div class="sin-card" data-sid="${s.id}">
+      <div class="sin-card-header">
+        <div>
+          <div class="sin-vehicle">🚛 ${esc(v.name || '—')} <span class="sin-plate">${esc(v.plate || '—')}</span></div>
+          ${s.ubicacion ? `<div class="sin-location">📍 ${esc(s.ubicacion)}${s.maps_url ? ` <a href="${esc(s.maps_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="font-size:11px;color:var(--blue);text-decoration:none;margin-left:4px">Ver mapa →</a>` : ''}</div>` : ''}
+        </div>
+        <div style="text-align:right">
+          <div class="sin-date">${s.fecha || ''}</div>
+          ${s.cerrado ? `<span style="font-size:10px;color:var(--green);font-weight:600">✓ Cerrado</span>` : ''}
+        </div>
+      </div>
+      <div class="sin-fields">
+        <div class="sin-field-label">Matrícula contrario</div>
+        <div class="sin-field-val">${s.matricula_contrario ? `<span style="font-family:monospace">${esc(s.matricula_contrario)}</span>` : '—'}</div>
+        <div class="sin-field-label">Daños propios</div>
+        <div class="sin-field-val">${s.danos_propios ? esc(s.danos_propios) : '—'}</div>
+        <div class="sin-field-label">Daños ajenos</div>
+        <div class="sin-field-val">${s.danos_ajenos ? esc(s.danos_ajenos) : '—'}</div>
+      </div>
+      <div class="sin-badges">
+        ${s.parte_amistoso ? '<span class="sin-badge-amistoso">✓ Parte amistoso</span>' : ''}
+        ${s.photos && s.photos.length ? `<span class="sin-badge-photos">📷 ${s.photos.length} foto${s.photos.length !== 1 ? 's' : ''}</span>` : ''}
+      </div>
+    </div>`;
+  }).join('') : `<div class="sin-empty">
+    <div class="sin-empty-icon">🛡</div>
+    <div style="font-size:15px;font-weight:600;margin-bottom:6px">${showCerrados ? 'Sin siniestros cerrados' : 'Sin siniestros activos'}</div>
+    <div style="font-size:13px">${showCerrados ? 'No hay siniestros marcados como finalizados' : 'Pulsa "+ Nuevo siniestro" para registrar el primero'}</div>
+  </div>`;
+
+  el.innerHTML = `
+    <div class="page-header">
+      <h1>Siniestros</h1>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn btn-sm ${showCerrados ? 'active' : ''}" id="btn-toggle-cerrados" style="${showCerrados ? 'color:var(--green);border-color:var(--green)' : ''}">
+          ${showCerrados ? '✓ Mostrando cerrados' : '○ Mostrar cerrados'}
+        </button>
+        <button class="btn btn-primary" id="btn-new-sin">+ Nuevo siniestro</button>
+      </div>
+    </div>
+    <div class="sin-grid">${cards}</div>`;
+
+  document.getElementById('btn-new-sin').onclick = () => openSiniestroModal(null);
+  document.getElementById('btn-toggle-cerrados').onclick = async () => {
+    showCerrados = !showCerrados;
+    await loadAll();
+  };
+  el.querySelectorAll('.sin-card[data-sid]').forEach(card => {
+    card.onclick = () => openSiniestroModal(siniestros.find(s => s.id === +card.dataset.sid));
+  });
+}
+
+function openSiniestroModal(sin) {
+  const isNew = !sin;
+  // Fotos locales para mostrar antes de guardar (solo en edición)
+  let localPhotos = sin ? [...(sin.photos || [])] : [];
+  // Si es nuevo y hay vehículo seleccionado, preseleccionarlo
+  const defaultVehicleId = isNew && selectedVehicleId ? selectedVehicleId : (sin ? sin.vehicle_id : '');
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  document.body.appendChild(overlay);
+
+  function buildModal() {
+    const vOpts = vehicles
+      .sort((a,b) => a.name.localeCompare(b.name,'es',{sensitivity:'base'}))
+      .map(v => `<option value="${v.id}" ${(sin ? sin.vehicle_id : defaultVehicleId) == v.id ? 'selected' : ''}>${esc(v.name)} — ${esc(v.plate)}</option>`)
+      .join('');
+
+    const photoThumbs = localPhotos.map((p, idx) =>
+      `<div class="sin-photo-thumb" data-idx="${idx}" data-pid="${p.id || ''}">
+        <img src="/uploads/${esc(p.filename)}" alt="foto" loading="lazy">
+        <button class="sin-ph-del" data-pid="${p.id || ''}" data-idx="${idx}" title="Eliminar foto">✕</button>
+      </div>`).join('');
+
+    overlay.innerHTML = `<div class="modal" style="width:520px;max-height:90vh;overflow-y:auto">
+      <h2>${isNew ? 'Nuevo siniestro' : 'Editar siniestro'}</h2>
+
+      <div class="form-group">
+        <label>Vehículo *</label>
+        <select id="sin-vehicle">${vOpts}</select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label>Fecha</label>
+          <input type="date" id="sin-fecha" value="${sin ? sin.fecha : new Date().toISOString().slice(0,10)}">
+        </div>
+        <div class="form-group">
+          <label>Matrícula vehículo contrario</label>
+          <input type="text" id="sin-matricula" placeholder="Ej: 1234ABC" value="${sin && sin.matricula_contrario ? esc(sin.matricula_contrario) : ''}" style="text-transform:uppercase">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Ubicación del siniestro</label>
+        <input type="text" id="sin-ubicacion" placeholder="Ej: Autovía A-1 km 45, Madrid" value="${sin && sin.ubicacion ? esc(sin.ubicacion) : ''}">
+      </div>
+      <div class="form-group">
+        <label>Enlace Google Maps <span style="font-size:11px;color:var(--text-faint);font-weight:400">(opcional)</span></label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="url" id="sin-maps-url" placeholder="https://maps.google.com/..." value="${sin && sin.maps_url ? esc(sin.maps_url) : ''}" style="flex:1">
+          ${sin && sin.maps_url ? `<a href="${esc(sin.maps_url)}" target="_blank" rel="noopener" style="font-size:12px;color:var(--blue);white-space:nowrap;text-decoration:none;padding:6px 10px;border:1px solid var(--blue);border-radius:var(--radius-sm)">📍 Ver mapa</a>` : ''}
+        </div>
+        <div style="font-size:11px;color:var(--text-faint);margin-top:4px">Abre Google Maps, busca el lugar y copia el enlace desde Compartir</div>
+      </div>
+      <div class="form-group">
+        <label>Daños propios</label>
+        <textarea id="sin-danos-propios" rows="2" style="width:100%;padding:8px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-family:inherit;resize:vertical">${sin && sin.danos_propios ? esc(sin.danos_propios) : ''}</textarea>
+      </div>
+      <div class="form-group">
+        <label>Daños ajenos</label>
+        <textarea id="sin-danos-ajenos" rows="2" style="width:100%;padding:8px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-family:inherit;resize:vertical">${sin && sin.danos_ajenos ? esc(sin.danos_ajenos) : ''}</textarea>
+      </div>
+      <div class="form-group">
+        <label>Notas adicionales</label>
+        <textarea id="sin-notas" rows="2" style="width:100%;padding:8px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-family:inherit;resize:vertical">${sin && sin.notas ? esc(sin.notas) : ''}</textarea>
+      </div>
+      <div class="form-group" style="display:flex;align-items:center;gap:10px">
+        <input type="checkbox" id="sin-amistoso" style="width:16px;height:16px;accent-color:var(--green);cursor:pointer" ${sin && sin.parte_amistoso ? 'checked' : ''}>
+        <label for="sin-amistoso" style="cursor:pointer;font-weight:500;margin:0">Parte amistoso firmado</label>
+      </div>
+      <div class="form-group" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:${sin && sin.cerrado ? 'var(--green-light)' : 'var(--bg)'};border-radius:var(--radius-sm);border:1px solid ${sin && sin.cerrado ? 'var(--green)' : 'var(--border)'}">
+        <input type="checkbox" id="sin-cerrado" style="width:16px;height:16px;accent-color:var(--green);cursor:pointer" ${sin && sin.cerrado ? 'checked' : ''}>
+        <div>
+          <label for="sin-cerrado" style="cursor:pointer;font-weight:600;margin:0;color:${sin && sin.cerrado ? 'var(--green)' : 'var(--text)'}">Siniestro finalizado / cerrado</label>
+          ${sin && sin.cerrado && sin.cerrado_at ? `<div style="font-size:11px;color:var(--text-faint);margin-top:2px">Cerrado el ${sin.cerrado_at.slice(0,10)}</div>` : `<div style="font-size:11px;color:var(--text-faint);margin-top:2px">Al marcar como cerrado desaparecerá del listado principal</div>`}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Fotos del siniestro</label>
+        <div class="sin-photo-grid" id="sin-photo-grid">${photoThumbs}</div>
+        ${!isNew ? `<label class="sin-upload-label" for="sin-photo-input">📷 Añadir fotos</label>
+        <input type="file" id="sin-photo-input" accept="image/*" multiple style="display:none">` : ''}
+        ${isNew ? `<div style="font-size:12px;color:var(--text-faint);margin-top:6px">Guarda el siniestro primero para añadir fotos</div>` : ''}
+      </div>
+
+      <div class="modal-footer" style="${!isNew ? 'justify-content:space-between' : ''}">
+        ${!isNew ? `<button class="btn btn-sm btn-danger" id="sin-delete">Eliminar</button>` : ''}
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-sm" id="sin-cancel">Cancelar</button>
+          <button class="btn btn-primary btn-sm" id="sin-save">${isNew ? 'Crear siniestro' : 'Guardar cambios'}</button>
+        </div>
+      </div>
+    </div>`;
+
+    overlay.querySelector('#sin-cancel').onclick = () => overlay.remove();
+    overlay.onclick = e => { if (e.target === overlay && !isInputFocused()) overlay.remove(); };
+
+    // Mayúsculas en matrícula
+    const matEl = overlay.querySelector('#sin-matricula');
+    if (matEl) matEl.oninput = () => { matEl.value = matEl.value.toUpperCase(); };
+
+    // Fotos — eliminar
+    overlay.querySelectorAll('.sin-ph-del').forEach(btn => {
+      btn.onclick = async e => {
+        e.stopPropagation();
+        const pid = +btn.dataset.pid;
+        if (pid) {
+          await api('DELETE', `/api/siniestros/photos/${pid}`);
+          localPhotos = localPhotos.filter(p => p.id !== pid);
+        }
+        buildModal();
+      };
+    });
+
+    // Fotos — lightbox
+    overlay.querySelectorAll('.sin-photo-thumb').forEach(thumb => {
+      thumb.onclick = e => {
+        if (e.target.classList.contains('sin-ph-del')) return;
+        openLightbox(localPhotos, +thumb.dataset.idx);
+      };
+    });
+
+    // Fotos — subir
+    const photoInput = overlay.querySelector('#sin-photo-input');
+    if (photoInput) {
+      photoInput.onchange = async () => {
+        const files = [...photoInput.files];
+        if (!files.length || !sin) return;
+        for (const file of files) {
+          const fd = new FormData();
+          fd.append('photo', file);
+          try {
+            const res  = await fetch(`/api/siniestros/${sin.id}/photos`, { method: 'POST', body: fd });
+            const photo = await res.json();
+            if (res.ok) { localPhotos.push(photo); sin.photos = localPhotos; }
+          } catch(_) { toast('Error al subir la foto'); }
+        }
+        photoInput.value = '';
+        buildModal();
+      };
+    }
+
+    // Eliminar siniestro
+    const delBtn = overlay.querySelector('#sin-delete');
+    if (delBtn) delBtn.onclick = async () => {
+      if (!confirm('¿Eliminar este siniestro? Se borrarán también las fotos.')) return;
+      await api('DELETE', `/api/siniestros/${sin.id}`);
+      siniestros = siniestros.filter(s => s.id !== sin.id);
+      overlay.remove();
+      render();
+      toast('Siniestro eliminado');
+    };
+
+    // Guardar
+    overlay.querySelector('#sin-save').onclick = async () => {
+      const vehicle_id          = +overlay.querySelector('#sin-vehicle').value;
+      const fecha               = overlay.querySelector('#sin-fecha').value;
+      const ubicacion           = overlay.querySelector('#sin-ubicacion').value;
+      const maps_url            = overlay.querySelector('#sin-maps-url').value;
+      const matricula_contrario = overlay.querySelector('#sin-matricula').value;
+      const danos_propios       = overlay.querySelector('#sin-danos-propios').value;
+      const danos_ajenos        = overlay.querySelector('#sin-danos-ajenos').value;
+      const notas               = overlay.querySelector('#sin-notas').value;
+      const parte_amistoso      = overlay.querySelector('#sin-amistoso').checked;
+      const cerrado             = overlay.querySelector('#sin-cerrado').checked;
+      if (!vehicle_id) { toast('Selecciona un vehículo'); return; }
+      const payload = { vehicle_id, fecha, ubicacion, maps_url, matricula_contrario, danos_propios, danos_ajenos, parte_amistoso, cerrado, notas };
+      if (isNew) {
+        const created = await api('POST', '/api/siniestros', payload);
+        siniestros.unshift(created);
+        overlay.remove();
+        render();
+        toast('Siniestro registrado');
+        // Reabrir para añadir fotos
+        openSiniestroModal(created);
+      } else {
+        const updated = await api('PUT', `/api/siniestros/${sin.id}`, payload);
+        updated.photos = localPhotos;
+        const idx = siniestros.findIndex(s => s.id === sin.id);
+        if (idx !== -1) siniestros[idx] = updated;
+        overlay.remove();
+        render();
+        toast('Siniestro actualizado');
+      }
+    };
+  }
+
+  buildModal();
+}
+
+// ── Pinchazos page ─────────────────────────────────────────────────────────────
+function renderPinchazos() {
+  const el   = document.getElementById('main');
+  const vMap = Object.fromEntries(vehicles.map(v => [v.id, v]));
+
+  const cards = pinchazos.length ? pinchazos.map(p => {
+    const v = vMap[p.vehicle_id] || {};
+    return `<div class="sin-card" data-pid="${p.id}">
+      <div class="sin-card-header">
+        <div>
+          <div class="sin-vehicle">🚛 ${esc(v.name||'—')} <span class="sin-plate">${esc(v.plate||'—')}</span></div>
+          ${p.ubicacion ? `<div class="sin-location">📍 ${esc(p.ubicacion)}${p.maps_url ? ` <a href="${esc(p.maps_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="font-size:11px;color:var(--blue);text-decoration:none;margin-left:4px">Ver mapa →</a>` : ''}</div>` : ''}
+        </div>
+        <div style="text-align:right">
+          <div class="sin-date">${p.fecha||''}</div>
+          ${p.cerrado ? `<span style="font-size:10px;color:var(--green);font-weight:600">✓ Cerrado</span>` : ''}
+        </div>
+      </div>
+      <div class="sin-fields">
+        <div class="sin-field-label">Rueda</div>
+        <div class="sin-field-val">${p.rueda ? esc(p.rueda) : '—'}</div>
+        <div class="sin-field-label">Tipo reparación</div>
+        <div class="sin-field-val">${p.tipo_reparacion ? esc(p.tipo_reparacion) : '—'}</div>
+        <div class="sin-field-label">Taller</div>
+        <div class="sin-field-val">${p.taller ? esc(p.taller) : '—'}</div>
+        <div class="sin-field-label">Coste</div>
+        <div class="sin-field-val">${p.coste ? esc(p.coste) : '—'}</div>
+        <div class="sin-field-label">Hora aviso</div>
+        <div class="sin-field-val">${p.hora_aviso ? esc(p.hora_aviso) : '—'}</div>
+        <div class="sin-field-label">Hora fin</div>
+        <div class="sin-field-val">${p.hora_fin ? esc(p.hora_fin) : '—'}</div>
+        <div class="sin-field-label">Nº expediente</div>
+        <div class="sin-field-val">${p.n_expediente ? `<span style="font-family:monospace;font-weight:600">${esc(p.n_expediente)}</span>` : '—'}</div>
+      </div>
+      <div class="sin-badges">
+        ${p.photos && p.photos.length ? `<span class="sin-badge-photos">📷 ${p.photos.length} foto${p.photos.length!==1?'s':''}</span>` : ''}
+      </div>
+    </div>`;
+  }).join('') : `<div class="sin-empty">
+    <div class="sin-empty-icon">🔧</div>
+    <div style="font-size:15px;font-weight:600;margin-bottom:6px">${showCerradosPinchazos ? 'Sin pinchazos cerrados' : 'Sin pinchazos registrados'}</div>
+    <div style="font-size:13px">${showCerradosPinchazos ? 'No hay pinchazos marcados como finalizados' : 'Pulsa "+ Nuevo pinchazo" para registrar el primero'}</div>
+  </div>`;
+
+  el.innerHTML = `
+    <div class="page-header">
+      <h1>Pinchazos</h1>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn btn-sm ${showCerradosPinchazos?'active':''}" id="btn-toggle-cerrados-pin" style="${showCerradosPinchazos?'color:var(--green);border-color:var(--green)':''}">
+          ${showCerradosPinchazos ? '✓ Mostrando cerrados' : '○ Mostrar cerrados'}
+        </button>
+        <button class="btn btn-primary" id="btn-new-pin">+ Nuevo pinchazo</button>
+      </div>
+    </div>
+    <div class="sin-grid">${cards}</div>`;
+
+  document.getElementById('btn-new-pin').onclick = () => openPinchazoModal(null);
+  document.getElementById('btn-toggle-cerrados-pin').onclick = async () => {
+    showCerradosPinchazos = !showCerradosPinchazos;
+    await loadAll();
+  };
+  el.querySelectorAll('.sin-card[data-pid]').forEach(card => {
+    card.onclick = () => openPinchazoModal(pinchazos.find(p => p.id === +card.dataset.pid));
+  });
+}
+
+function openPinchazoModal(pin) {
+  const isNew = !pin;
+  let localPhotos = pin ? [...(pin.photos||[])] : [];
+  const defaultVehicleId = isNew && selectedVehicleId ? selectedVehicleId : (pin ? pin.vehicle_id : '');
+
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  document.body.appendChild(overlay);
+
+  function buildModal() {
+    const vOpts = vehicles
+      .sort((a,b) => a.name.localeCompare(b.name,'es',{sensitivity:'base'}))
+      .map(v => `<option value="${v.id}" ${(pin?pin.vehicle_id:defaultVehicleId)==v.id?'selected':''}>${esc(v.name)} — ${esc(v.plate)}</option>`)
+      .join('');
+
+    const photoThumbs = localPhotos.map((p,idx) =>
+      `<div class="sin-photo-thumb" data-idx="${idx}" data-pid="${p.id||''}">
+        <img src="/uploads/${esc(p.filename)}" alt="foto" loading="lazy">
+        <button class="sin-ph-del" data-pid="${p.id||''}" data-idx="${idx}" title="Eliminar foto">✕</button>
+      </div>`).join('');
+
+    overlay.innerHTML = `<div class="modal" style="width:520px;max-height:90vh;overflow-y:auto">
+      <h2>${isNew ? 'Nuevo pinchazo' : 'Editar pinchazo'}</h2>
+      <div class="form-group">
+        <label>Vehículo *</label>
+        <select id="pin-vehicle">${vOpts}</select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label>Fecha</label>
+          <input type="date" id="pin-fecha" value="${pin?pin.fecha:new Date().toISOString().slice(0,10)}">
+        </div>
+        <div class="form-group">
+          <label>Rueda afectada</label>
+          <input type="text" id="pin-rueda" placeholder="Ej: Delantera izquierda" value="${pin&&pin.rueda?esc(pin.rueda):''}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Ubicación del pinchazo</label>
+        <input type="text" id="pin-ubicacion" placeholder="Ej: Autovía A-2 km 120, Zaragoza" value="${pin&&pin.ubicacion?esc(pin.ubicacion):''}">
+      </div>
+      <div class="form-group">
+        <label>Enlace Google Maps <span style="font-size:11px;color:var(--text-faint);font-weight:400">(opcional)</span></label>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="url" id="pin-maps-url" placeholder="https://maps.google.com/..." value="${pin&&pin.maps_url?esc(pin.maps_url):''}" style="flex:1">
+          ${pin&&pin.maps_url?`<a href="${esc(pin.maps_url)}" target="_blank" rel="noopener" style="font-size:12px;color:var(--blue);white-space:nowrap;text-decoration:none;padding:6px 10px;border:1px solid var(--blue);border-radius:var(--radius-sm)">📍 Ver mapa</a>`:''}
+        </div>
+        <div style="font-size:11px;color:var(--text-faint);margin-top:4px">Abre Google Maps, busca el lugar y copia el enlace desde Compartir</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label>Tipo de reparación</label>
+          <select id="pin-tipo">
+            <option value="" ${!pin||!pin.tipo_reparacion?'selected':''}>— Seleccionar —</option>
+            <option value="Parche" ${pin&&pin.tipo_reparacion==='Parche'?'selected':''}>Parche</option>
+            <option value="Cambio de rueda" ${pin&&pin.tipo_reparacion==='Cambio de rueda'?'selected':''}>Cambio de rueda</option>
+            <option value="Rueda de repuesto" ${pin&&pin.tipo_reparacion==='Rueda de repuesto'?'selected':''}>Rueda de repuesto</option>
+            <option value="Inflado con spray" ${pin&&pin.tipo_reparacion==='Inflado con spray'?'selected':''}>Inflado con spray</option>
+            <option value="Asistencia en carretera" ${pin&&pin.tipo_reparacion==='Asistencia en carretera'?'selected':''}>Asistencia en carretera</option>
+            <option value="Otro" ${pin&&pin.tipo_reparacion==='Otro'?'selected':''}>Otro</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Taller / Asistencia</label>
+          <input type="text" id="pin-taller" placeholder="Nombre del taller" value="${pin&&pin.taller?esc(pin.taller):''}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Coste</label>
+        <input type="text" id="pin-coste" placeholder="Ej: 85,00 €" value="${pin&&pin.coste?esc(pin.coste):''}">
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+        <div class="form-group">
+          <label>Hora aviso asistencia</label>
+          <input type="time" id="pin-hora-aviso" value="${pin&&pin.hora_aviso?esc(pin.hora_aviso):''}">
+        </div>
+        <div class="form-group">
+          <label>Hora fin asistencia</label>
+          <input type="time" id="pin-hora-fin" value="${pin&&pin.hora_fin?esc(pin.hora_fin):''}">
+        </div>
+        <div class="form-group">
+          <label>Nº expediente</label>
+          <input type="text" id="pin-expediente" placeholder="Ej: EXP-2024-001" value="${pin&&pin.n_expediente?esc(pin.n_expediente):''}">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Notas adicionales</label>
+        <textarea id="pin-notas" rows="2" style="width:100%;padding:8px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-family:inherit;resize:vertical">${pin&&pin.notas?esc(pin.notas):''}</textarea>
+      </div>
+      <div class="form-group" style="display:flex;align-items:center;gap:10px;padding:10px 12px;background:${pin&&pin.cerrado?'var(--green-light)':'var(--bg)'};border-radius:var(--radius-sm);border:1px solid ${pin&&pin.cerrado?'var(--green)':'var(--border)'}">
+        <input type="checkbox" id="pin-cerrado" style="width:16px;height:16px;accent-color:var(--green);cursor:pointer" ${pin&&pin.cerrado?'checked':''}>
+        <div>
+          <label for="pin-cerrado" style="cursor:pointer;font-weight:600;margin:0;color:${pin&&pin.cerrado?'var(--green)':'var(--text)'}">Pinchazo finalizado / cerrado</label>
+          ${pin&&pin.cerrado&&pin.cerrado_at?`<div style="font-size:11px;color:var(--text-faint);margin-top:2px">Cerrado el ${pin.cerrado_at.slice(0,10)}</div>`:`<div style="font-size:11px;color:var(--text-faint);margin-top:2px">Al marcar como cerrado desaparecerá del listado principal</div>`}
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Fotos</label>
+        <div class="sin-photo-grid" id="pin-photo-grid">${photoThumbs}</div>
+        ${!isNew?`<label class="sin-upload-label" for="pin-photo-input">📷 Añadir fotos</label>
+        <input type="file" id="pin-photo-input" accept="image/*" multiple style="display:none">`:`<div style="font-size:12px;color:var(--text-faint);margin-top:6px">Guarda el pinchazo primero para añadir fotos</div>`}
+      </div>
+      <div class="modal-footer" style="${!isNew?'justify-content:space-between':''}">
+        ${!isNew?`<button class="btn btn-sm btn-danger" id="pin-delete">Eliminar</button>`:''}
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-sm" id="pin-cancel">Cancelar</button>
+          <button class="btn btn-primary btn-sm" id="pin-save">${isNew?'Crear pinchazo':'Guardar cambios'}</button>
+        </div>
+      </div>
+    </div>`;
+
+    overlay.querySelector('#pin-cancel').onclick = () => overlay.remove();
+    overlay.onclick = e => { if (e.target === overlay && !isInputFocused()) overlay.remove(); };
+
+    overlay.querySelectorAll('.sin-ph-del').forEach(btn => {
+      btn.onclick = async e => {
+        e.stopPropagation();
+        const pid = +btn.dataset.pid;
+        if (pid) { await api('DELETE', `/api/pinchazos/photos/${pid}`); localPhotos = localPhotos.filter(p => p.id !== pid); }
+        buildModal();
+      };
+    });
+    overlay.querySelectorAll('.sin-photo-thumb').forEach(thumb => {
+      thumb.onclick = e => { if (e.target.classList.contains('sin-ph-del')) return; openLightbox(localPhotos, +thumb.dataset.idx); };
+    });
+    const photoInput = overlay.querySelector('#pin-photo-input');
+    if (photoInput) {
+      photoInput.onchange = async () => {
+        const files = [...photoInput.files];
+        if (!files.length || !pin) return;
+        for (const file of files) {
+          const fd = new FormData(); fd.append('photo', file);
+          try { const res = await fetch(`/api/pinchazos/${pin.id}/photos`,{method:'POST',body:fd}); const photo = await res.json(); if (res.ok){localPhotos.push(photo); pin.photos=localPhotos;} } catch(_){toast('Error al subir la foto');}
+        }
+        photoInput.value = ''; buildModal();
+      };
+    }
+    const delBtn = overlay.querySelector('#pin-delete');
+    if (delBtn) delBtn.onclick = async () => {
+      if (!confirm('¿Eliminar este pinchazo? Se borrarán también las fotos.')) return;
+      await api('DELETE', `/api/pinchazos/${pin.id}`);
+      pinchazos = pinchazos.filter(p => p.id !== pin.id);
+      overlay.remove(); render(); toast('Pinchazo eliminado');
+    };
+    overlay.querySelector('#pin-save').onclick = async () => {
+      const vehicle_id     = +overlay.querySelector('#pin-vehicle').value;
+      const fecha          = overlay.querySelector('#pin-fecha').value;
+      const ubicacion      = overlay.querySelector('#pin-ubicacion').value;
+      const maps_url       = overlay.querySelector('#pin-maps-url').value;
+      const rueda          = overlay.querySelector('#pin-rueda').value;
+      const tipo_reparacion = overlay.querySelector('#pin-tipo').value;
+      const taller         = overlay.querySelector('#pin-taller').value;
+      const coste          = overlay.querySelector('#pin-coste').value;
+      const hora_aviso     = overlay.querySelector('#pin-hora-aviso').value;
+      const hora_fin       = overlay.querySelector('#pin-hora-fin').value;
+      const n_expediente   = overlay.querySelector('#pin-expediente').value;
+      const notas          = overlay.querySelector('#pin-notas').value;
+      const cerrado        = overlay.querySelector('#pin-cerrado').checked;
+      if (!vehicle_id) { toast('Selecciona un vehículo'); return; }
+      const payload = { vehicle_id, fecha, ubicacion, maps_url, rueda, tipo_reparacion, taller, coste, hora_aviso, hora_fin, n_expediente, cerrado, notas };
+      if (isNew) {
+        const created = await api('POST', '/api/pinchazos', payload);
+        pinchazos.unshift(created);
+        overlay.remove(); render(); toast('Pinchazo registrado');
+        openPinchazoModal(created);
+      } else {
+        const updated = await api('PUT', `/api/pinchazos/${pin.id}`, payload);
+        updated.photos = localPhotos;
+        const idx = pinchazos.findIndex(p => p.id === pin.id);
+        if (idx !== -1) pinchazos[idx] = updated;
+        overlay.remove(); render(); toast('Pinchazo actualizado');
+      }
+    };
+  }
+  buildModal();
+}
+
+// ── Calendar ───────────────────────────────────────────────────────────────────
+let calYear  = new Date().getFullYear();
+let calMonth = new Date().getMonth(); // 0-based
+
+function renderCalendar() {
+  const el = document.getElementById('main');
+  const today = new Date();
+  const todayStr = today.toISOString().slice(0, 10);
+
+  const monthNames = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const dayNames   = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+
+  // Collect all tasks with dates in this month (using date_from, date_to, or created_at)
+  const tasksByDay = {};
+  vehicles.forEach(v => v.tasks.forEach(t => {
+    // Use date_to as the main calendar anchor; fall back to date_from
+    const anchor = t.date_to || t.date_from;
+    if (!anchor) return;
+    const [y, m] = anchor.split('-').map(Number);
+    if (y === calYear && m - 1 === calMonth) {
+      if (!tasksByDay[anchor]) tasksByDay[anchor] = [];
+      tasksByDay[anchor].push({ ...t, vehicleName: v.name, vehiclePlate: v.plate, vehicleId: v.id });
+    }
+  }));
+
+  // Build calendar grid
+  const firstDay = new Date(calYear, calMonth, 1);
+  const lastDay  = new Date(calYear, calMonth + 1, 0);
+  // Start on Monday (ISO week)
+  let startDow = (firstDay.getDay() + 6) % 7; // 0=Mon
+  const totalCells = Math.ceil((startDow + lastDay.getDate()) / 7) * 7;
+
+  const dayNameHeaders = dayNames.map(d => `<div class="cal-day-name">${d}</div>`).join('');
+
+  let cells = '';
+  for (let i = 0; i < totalCells; i++) {
+    const dayOffset = i - startDow;
+    const date = new Date(calYear, calMonth, dayOffset + 1);
+    const dateStr = date.toISOString().slice(0, 10);
+    const isThisMonth = date.getMonth() === calMonth;
+    const isToday = dateStr === todayStr;
+
+    const dayTasks = tasksByDay[dateStr] || [];
+    const shown = dayTasks.slice(0, 3);
+    const more  = dayTasks.length - shown.length;
+
+    const dots = shown.map(t => {
+      const cls = t.done ? 'done' : (t.priority || 'med');
+      return `<div class="cal-task-dot ${cls}" data-goto="${t.vehicleId}" title="${esc(t.text)} — ${esc(t.vehicleName)}">${esc(t.text.slice(0,22))}${t.text.length>22?'…':''}</div>`;
+    }).join('');
+
+    cells += `<div class="cal-day ${!isThisMonth?'other-month':''} ${isToday?'today':''}">
+      <div class="cal-day-num">${date.getDate()}</div>
+      ${dots}
+      ${more > 0 ? `<div class="cal-more">+${more} más</div>` : ''}
+    </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="cal-header">
+      <div>
+        <h2>${monthNames[calMonth]} ${calYear}</h2>
+        <p style="font-size:12px;color:var(--text-muted);margin-top:2px">${Object.values(tasksByDay).flat().length} tarea${Object.values(tasksByDay).flat().length!==1?'s':''} este mes</p>
+      </div>
+      <div class="cal-nav">
+        <button class="btn btn-sm" id="cal-prev">‹ Anterior</button>
+        <button class="btn btn-sm" id="cal-today">Hoy</button>
+        <button class="btn btn-sm" id="cal-next">Siguiente ›</button>
+      </div>
+    </div>
+    <div class="cal-grid">
+      <div class="cal-week-row">${dayNameHeaders}</div>
+      <div class="cal-week-row" style="display:grid;grid-template-columns:repeat(7,1fr)">${cells}</div>
+    </div>
+    <div class="cal-legend">
+      <span><span class="dot" style="background:var(--red-light);border:1px solid var(--red)"></span> Alta prioridad</span>
+      <span><span class="dot" style="background:var(--amber-light);border:1px solid var(--amber)"></span> Media prioridad</span>
+      <span><span class="dot" style="background:var(--green-light);border:1px solid var(--green)"></span> Baja prioridad</span>
+      <span><span class="dot" style="background:var(--bg);border:1px solid var(--border-strong)"></span> Completada</span>
+    </div>
+  `;
+
+  document.getElementById('cal-prev').onclick  = () => { calMonth--; if (calMonth < 0)  { calMonth = 11; calYear--; } render(); };
+  document.getElementById('cal-next').onclick  = () => { calMonth++; if (calMonth > 11) { calMonth = 0;  calYear++; } render(); };
+  document.getElementById('cal-today').onclick = () => { calYear = new Date().getFullYear(); calMonth = new Date().getMonth(); render(); };
+
+  el.querySelectorAll('.cal-task-dot[data-goto]').forEach(dot => {
+    dot.onclick = e => { e.stopPropagation(); selectedVehicleId = +dot.dataset.goto; currentPage = 'vehicles'; render(); };
+  });
+}
+
+function renderSuppliersPage() {
+  const el = document.getElementById('main');
+  const cards = suppliers.map(s => {
+    const st = getSupType(s.type);
+    const taskCount = vehicles.reduce((acc, v) => acc + v.tasks.filter(t => t.supplier_id === s.id).length, 0);
+    return `<div class="supplier-card">
+      <div class="supplier-card-header">
+        <div>
+          <div class="supplier-card-name">${esc(s.name)}</div>
+          <span class="supplier-card-type supplier-type-badge ${st.cls}">${st.label}</span>
+        </div>
+        <div class="supplier-card-actions">
+          <button class="btn btn-sm" data-edit="${s.id}">Editar</button>
+          <button class="btn btn-sm btn-danger" data-del="${s.id}">✕</button>
+        </div>
+      </div>
+      ${s.phone   ? `<div class="supplier-detail"><span>📞</span>${esc(s.phone)}</div>` : ''}
+      ${s.address ? `<div class="supplier-detail"><span>📍</span>${esc(s.address)}</div>` : ''}
+      ${s.notes   ? `<div class="supplier-notes">${esc(s.notes)}</div>` : ''}
+      <div class="supplier-tasks-count">${taskCount} tarea${taskCount!==1?'s':''} asignada${taskCount!==1?'s':''}</div>
+    </div>`;
+  }).join('');
+
+  el.innerHTML = `
+    <div class="page-header">
+      <div>
+        <h1>Talleres y proveedores</h1>
+        <p style="font-size:13px;color:var(--text-muted);margin-top:3px">${suppliers.length} contacto${suppliers.length!==1?'s':''}</p>
+      </div>
+      <button class="btn btn-primary" id="btn-new-supplier">+ Nuevo</button>
+    </div>
+    ${suppliers.length
+      ? `<div class="suppliers-grid">${cards}</div>`
+      : '<div class="empty-state"><div class="eicon" style="font-size:40px">🔧</div><h2>Sin talleres</h2><p>Añade tus talleres y proveedores habituales.</p></div>'}
+  `;
+
+  document.getElementById('btn-new-supplier').onclick = () => openSupplierModal(null);
+  el.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => openSupplierModal(suppliers.find(s => s.id === +btn.dataset.edit)));
+  el.querySelectorAll('[data-del]').forEach(btn  => btn.onclick = () => deleteSupplier(+btn.dataset.del));
+}
+
+// ── Task actions ───────────────────────────────────────────────────────────────
+async function addTask() {
+  const textEl = document.getElementById('new-task-text');
+  const text   = textEl.value.trim();
+  if (!text) { textEl.focus(); return; }
+
+  const priority    = document.getElementById('new-task-priority').value;
+  const date_from   = document.getElementById('new-task-from').value   || null;
+  const date_to     = document.getElementById('new-task-to').value     || null;
+  const supplier_id = document.getElementById('new-task-supplier').value || null;
+
+  // Deshabilitar botón para evitar doble envío
+  const btn = document.getElementById('btn-add-task');
+  if (btn) { btn.disabled = true; btn.textContent = 'Añadiendo…'; }
+
+  try {
+    const v    = vehicles.find(x => x.id === selectedVehicleId);
+    const task = await api('POST', `/api/vehicles/${selectedVehicleId}/tasks`, { text, priority, date_from, date_to, supplier_id });
+    // Garantizar arrays para render
+    task.subtasks = task.subtasks || [];
+    task.photos   = task.photos   || [];
+    v.tasks.push(task);
+
+    // Limpiar formulario
+    textEl.value = '';
+    textEl.style.height = 'auto'; // reset altura del textarea
+    const fromEl = document.getElementById('new-task-from');
+    const toEl   = document.getElementById('new-task-to');
+    if (fromEl) fromEl.value = '';
+    if (toEl)   toEl.value   = '';
+
+    render();
+    // Re-enfocar el campo de texto para añadir otra tarea rápido
+    requestAnimationFrame(() => {
+      const el = document.getElementById('new-task-text');
+      if (el) el.focus();
+    });
+    toast('Tarea añadida');
+  } catch (err) {
+    toast('Error al añadir la tarea');
+  } finally {
+    // El render() recrea el botón, pero por si acaso:
+    const b = document.getElementById('btn-add-task');
+    if (b) { b.disabled = false; b.textContent = '+ Añadir'; }
+  }
+}
+
+async function toggleTask(tid) {
+  const v = vehicles.find(x => x.id === selectedVehicleId);
+  const t = v.tasks.find(x => x.id === tid);
+  const becomingDone = !t.done;
+
+  // ── Optimistic update: visual feedback instantáneo ────────────────────────
+  t.done     = becomingDone;
+  t.done_at  = becomingDone ? new Date().toISOString() : null;
+  t._justDone = becomingDone;
+  render();
+
+  // ── Confirmar con el servidor en segundo plano ────────────────────────────
+  try {
+    const subtasks = t.subtasks;
+    const photos   = t.photos;
+    const updated  = await api('PUT', `/api/tasks/${tid}`, { ...t, done: becomingDone });
+    Object.assign(t, updated);
+    t.subtasks = updated.subtasks || subtasks || [];
+    t.photos   = updated.photos   || photos   || [];
+    // No re-render: el estado ya es correcto visualmente
+  } catch (_) {
+    // Red caída: revertir
+    t.done    = !becomingDone;
+    t.done_at = null;
+    t._justDone = false;
+    render();
+    toast('⚠ No se pudo guardar — sin conexión');
+  }
+}
+
+// ── Lightbox ───────────────────────────────────────────────────────────────────
+function openLightbox(photos, startIdx) {
+  let current = startIdx;
+  const lb = document.createElement('div');
+  lb.className = 'lightbox';
+  function renderLB() {
+    const p = photos[current];
+    lb.innerHTML = `
+      <button class="lightbox-close">✕</button>
+      ${photos.length > 1 ? `<button class="lightbox-nav lightbox-prev">&#8249;</button>` : ''}
+      <img src="/uploads/${esc(p.filename)}" alt="${esc(p.caption || '')}">
+      ${p.caption ? `<div class="lightbox-caption">${esc(p.caption)}</div>` : ''}
+      <div style="color:rgba(255,255,255,.4);font-size:12px">${current + 1} / ${photos.length}</div>
+      ${photos.length > 1 ? `<button class="lightbox-nav lightbox-next">&#8250;</button>` : ''}`;
+    lb.querySelector('.lightbox-close').onclick = close;
+    const prev = lb.querySelector('.lightbox-prev');
+    const next = lb.querySelector('.lightbox-next');
+    if (prev) prev.onclick = () => { current = (current - 1 + photos.length) % photos.length; renderLB(); };
+    if (next) next.onclick = () => { current = (current + 1) % photos.length; renderLB(); };
+  }
+  function close() { lb.remove(); document.removeEventListener('keydown', onKey); }
+  function onKey(e) {
+    if (isInputFocused()) return;
+    if (e.key === 'Escape') close();
+    else if (e.key === 'ArrowLeft'  && photos.length > 1) { current = (current - 1 + photos.length) % photos.length; renderLB(); }
+    else if (e.key === 'ArrowRight' && photos.length > 1) { current = (current + 1) % photos.length; renderLB(); }
+  }
+  lb.onclick = e => { if (e.target === lb) close(); };
+  document.addEventListener('keydown', onKey);
+  renderLB();
+  document.body.appendChild(lb);
+}
+
+// ── Add subtask ────────────────────────────────────────────────────────────────
+async function addSubtask(tid) {
+  const input = document.querySelector(`.subtask-input[data-tid="${tid}"]`);
+  if (!input) return;
+  const text = input.value.trim();
+  if (!text) { input.focus(); return; }
+  const t = vehicles.find(x => x.id === selectedVehicleId).tasks.find(x => x.id === tid);
+  const newSub = await api('POST', `/api/tasks/${tid}/subtasks`, { text });
+  if (!t.subtasks) t.subtasks = [];
+  t.subtasks.push(newSub);
+  render();
+  requestAnimationFrame(() => {
+    const list   = document.querySelector(`.subtask-list[data-tid="${tid}"]`);
+    const toggle = document.querySelector(`.subtask-toggle[data-tid="${tid}"]`);
+    if (list)   list.classList.add('open');
+    if (toggle) toggle.classList.add('open');
+    const next = document.querySelector(`.subtask-input[data-tid="${tid}"]`);
+    if (next) next.focus();
+  });
+}
+
+// ── Archive vehicle ────────────────────────────────────────────────────────────
+async function archiveVehicle(v) {
+  const willArchive = !v.archived;
+  if (willArchive && !confirm(`¿Archivar "${v.name}"? Quedará oculto pero se conservarán todos sus datos.`)) return;
+  await api('PUT', `/api/vehicles/${v.id}/archive`, { archived: willArchive });
+  if (willArchive) {
+    vehicles = vehicles.filter(x => x.id !== v.id);
+    selectedVehicleId = vehicles.length ? vehicles[0].id : null;
+    render();
+  } else {
+    await loadAll();
+  }
+  toast(willArchive ? 'Vehículo archivado' : 'Vehículo restaurado');
+}
+
+// ── Copy task to other vehicles ────────────────────────────────────────────────
+function openCopyTaskModal(tid) {
+  const sourceV = vehicles.find(x => x.id === selectedVehicleId);
+  const t = sourceV.tasks.find(x => x.id === tid);
+  const others = vehicles.filter(x => x.id !== selectedVehicleId);
+  if (!others.length) { toast('No hay otros vehículos en la flota'); return; }
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  const vOpts = others.map(v =>
+    `<label style="display:flex;align-items:center;gap:8px;padding:7px 0;cursor:pointer;font-size:13px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--text)">
+      <input type="checkbox" value="${v.id}" style="width:15px;height:15px;flex-shrink:0">
+      <span style="flex:1">${esc(v.name)} <span style="color:var(--text-faint);font-family:monospace;font-size:11px">${esc(v.plate)}</span></span>
+    </label>`).join('');
+  overlay.innerHTML = `<div class="modal">
+    <h2>Copiar tarea a otros vehículos</h2>
+    <div style="font-size:13px;color:var(--text-muted);margin-bottom:.75rem;padding:8px 10px;background:var(--bg);border-radius:var(--radius-sm)">${esc(t.text)}</div>
+    <div class="form-group"><label>Selecciona los vehículos destino</label>
+      <div id="copy-vehicle-list" style="max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);padding:0 12px">${vOpts}</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-sm" id="cp-cancel">Cancelar</button>
+      <button class="btn btn-primary btn-sm" id="cp-save">Copiar tarea</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#cp-cancel').onclick = () => overlay.remove();
+  overlay.onclick = e => { if (e.target === overlay && !isInputFocused()) overlay.remove(); };
+  overlay.querySelector('#cp-save').onclick = async () => {
+    const checked = [...overlay.querySelectorAll('#copy-vehicle-list input:checked')].map(el => +el.value);
+    if (!checked.length) { toast('Selecciona al menos un vehículo'); return; }
+    await api('POST', `/api/tasks/${tid}/copy`, { vehicle_ids: checked });
+    overlay.remove();
+    toast(`Tarea copiada a ${checked.length} vehículo${checked.length !== 1 ? 's' : ''}`);
+    await loadAll();
+  };
+}
+
+async function deleteTask(tid) {
+  const v = vehicles.find(x => x.id === selectedVehicleId);
+  const taskIndex = v.tasks.findIndex(t => t.id === tid);
+  const removed = v.tasks.splice(taskIndex, 1)[0];
+  render();
+
+  let undone = false;
+  const toastEl = document.createElement('div');
+  toastEl.className = 'toast';
+  toastEl.style.cssText = 'pointer-events:auto;display:flex;align-items:center;gap:10px;';
+  toastEl.innerHTML = 'Tarea eliminada &nbsp;<button style="background:rgba(255,255,255,.2);border:none;color:white;font-size:12px;font-weight:600;padding:3px 9px;border-radius:4px;cursor:pointer;font-family:inherit">Deshacer</button>';
+  document.body.appendChild(toastEl);
+  toastEl.querySelector('button').onclick = () => {
+    undone = true;
+    v.tasks.splice(taskIndex, 0, removed);
+    toastEl.remove();
+    render();
+  };
+  setTimeout(async () => {
+    toastEl.remove();
+    if (!undone) await api('DELETE', `/api/tasks/${tid}`);
+  }, 4000);
+}
+
+// ── Edit task modal ────────────────────────────────────────────────────────────
+function openEditTaskModal(tid) {
+  const v = vehicles.find(x => x.id === selectedVehicleId);
+  const t = v.tasks.find(x => x.id === tid);
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  const supOpts = suppliers.map(s => `<option value="${s.id}" ${t.supplier_id==s.id?'selected':''}>${esc(s.name)}</option>`).join('');
+  const doneInfo = t.done && t.done_at
+    ? `<strong style="color:var(--green)">✓ Realizada: ${fmtDT(t.done_at)}</strong>`
+    : `<span style="color:var(--text-faint)">Sin completar</span>`;
+
+  overlay.innerHTML = `<div class="modal" style="width:480px">
+    <h2>Editar tarea</h2>
+    <div class="form-group">
+      <label>Descripción</label>
+      <textarea id="et-text" rows="3" style="width:100%;padding:8px 12px;font-size:14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-family:inherit;resize:vertical;min-height:72px;line-height:1.45;outline:none">${esc(t.text)}</textarea>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-group">
+        <label>Prioridad</label>
+        <select id="et-priority">
+          <option value="high" ${t.priority==='high'?'selected':''}>Alta</option>
+          <option value="med"  ${t.priority==='med' ?'selected':''}>Media</option>
+          <option value="low"  ${t.priority==='low' ?'selected':''}>Baja</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Taller / proveedor</label>
+        <select id="et-supplier">
+          <option value="">— Sin asignar —</option>
+          ${supOpts}
+        </select>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-group">
+        <label>Realizar desde</label>
+        <input type="date" id="et-from" value="${t.date_from||''}" />
+      </div>
+      <div class="form-group">
+        <label>Realizar hasta</label>
+        <input type="date" id="et-to" value="${t.date_to||''}" />
+      </div>
+    </div>
+    <div style="background:var(--bg);border-radius:var(--radius-sm);padding:10px 12px;font-size:12px;color:var(--text-muted);display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <span>📋 Creada: <strong>${t.created_at||'—'}</strong></span>
+      <span>${doneInfo}</span>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-sm" id="et-cancel">Cancelar</button>
+      <button class="btn btn-primary btn-sm" id="et-save">Guardar cambios</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#et-cancel').onclick = () => overlay.remove();
+  overlay.onclick = e => { if (e.target === overlay && !isInputFocused()) overlay.remove(); };
+  overlay.querySelector('#et-save').onclick = async () => {
+    const text        = overlay.querySelector('#et-text').value.trim();
+    const priority    = overlay.querySelector('#et-priority').value;
+    const supplier_id = overlay.querySelector('#et-supplier').value || null;
+    const date_from   = overlay.querySelector('#et-from').value || null;
+    const date_to     = overlay.querySelector('#et-to').value || null;
+    if (!text) return;
+    const updated = await api('PUT', `/api/tasks/${tid}`, { ...t, text, priority, supplier_id, date_from, date_to });
+    // Preserve subtasks and photos — server doesn't return them in this endpoint
+    const subtasks = t.subtasks;
+    const photos   = t.photos;
+    Object.assign(t, updated);
+    t.subtasks = updated.subtasks || subtasks || [];
+    t.photos   = updated.photos   || photos   || [];
+    overlay.remove();
+    render();
+    toast('Tarea actualizada');
+  };
+  const etText = overlay.querySelector('#et-text');
+  if (etText) {
+    etText.onfocus = () => etText.style.borderColor = 'var(--blue)';
+    etText.onblur  = () => etText.style.borderColor = 'var(--border)';
+    etText.focus();
+    // Cursor al final del texto
+    etText.setSelectionRange(etText.value.length, etText.value.length);
+  }
+}
+
+// ── Task supplier modal ────────────────────────────────────────────────────────
+function openTaskSupplierModal(tid) {
+  const v = vehicles.find(x => x.id === selectedVehicleId);
+  const t = v.tasks.find(x => x.id === tid);
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  const opts = suppliers.map(s => `<option value="${s.id}" ${t.supplier_id===s.id?'selected':''}>${esc(s.name)}</option>`).join('');
+  overlay.innerHTML = `<div class="modal">
+    <h2>Asignar taller / proveedor</h2>
+    <div style="font-size:14px;color:var(--text-muted);margin-bottom:1rem">${esc(t.text)}</div>
+    <div class="form-group">
+      <label>Taller o proveedor</label>
+      <select id="ts-supplier"><option value="">— Sin asignar —</option>${opts}</select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-sm" id="ts-cancel">Cancelar</button>
+      <button class="btn btn-primary btn-sm" id="ts-save">Guardar</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#ts-cancel').onclick = () => overlay.remove();
+  overlay.onclick = e => { if (e.target === overlay && !isInputFocused()) overlay.remove(); };
+  overlay.querySelector('#ts-save').onclick = async () => {
+    const supplier_id = overlay.querySelector('#ts-supplier').value || null;
+    const subtasks = t.subtasks;
+    const photos   = t.photos;
+    const updated  = await api('PUT', `/api/tasks/${tid}`, { ...t, supplier_id });
+    Object.assign(t, updated);
+    t.subtasks = updated.subtasks || subtasks || [];
+    t.photos   = updated.photos   || photos   || [];
+    overlay.remove();
+    render();
+    toast('Taller asignado');
+  };
+}
+
+// ── Vehicle modal ──────────────────────────────────────────────────────────────
+async function deleteVehicle(v) {
+  if (!confirm(`¿Eliminar "${v.name}"? Se borrarán todas sus tareas.`)) return;
+  await api('DELETE', `/api/vehicles/${v.id}`);
+  vehicles = vehicles.filter(x => x.id !== v.id);
+  selectedVehicleId = vehicles.length ? vehicles[0].id : null;
+  render();
+  toast('Vehículo eliminado');
+}
+
+function openVehicleModal(v) {
+  const isEdit = !!v;
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `<div class="modal">
+    <h2>${isEdit ? 'Editar vehículo' : 'Nuevo vehículo'}</h2>
+    <div class="form-group"><label>Nombre / modelo</label><input type="text" id="m-name" placeholder="Ej: Volvo FH 500" value="${v?esc(v.name):''}"/></div>
+    <div class="form-group"><label>Matrícula</label><input type="text" id="m-plate" placeholder="Ej: 1234 ABC" value="${v?esc(v.plate):''}" style="font-family:monospace;text-transform:uppercase"/></div>
+    <div class="form-group"><label>Año</label><input type="number" id="m-year" placeholder="2020" value="${v?v.year:new Date().getFullYear()}"/></div>
+    <div class="form-group"><label>Tipo de vehículo</label>
+      <div class="icon-grid">${TRUCK_ICONS.map(t => `<div class="icon-opt ${(v?v.icon_id:'truck_rigid')===t.id?'selected':''}" data-icon="${t.id}">${t.svg}<span class="icon-label">${t.label}</span></div>`).join('')}</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-sm" id="m-cancel">Cancelar</button>
+      <button class="btn btn-primary btn-sm" id="m-save">${isEdit ? 'Guardar' : 'Añadir'}</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  let selectedIcon = v ? v.icon_id : 'truck_rigid';
+  overlay.querySelectorAll('.icon-opt').forEach(el => {
+    el.onclick = () => {
+      selectedIcon = el.dataset.icon;
+      overlay.querySelectorAll('.icon-opt').forEach(x => x.classList.remove('selected'));
+      el.classList.add('selected');
+    };
+  });
+  overlay.querySelector('#m-plate').oninput = e => { e.target.value = e.target.value.toUpperCase(); };
+  overlay.querySelector('#m-cancel').onclick = () => overlay.remove();
+  overlay.onclick = e => { if (e.target === overlay && !isInputFocused()) overlay.remove(); };
+  overlay.querySelector('#m-save').onclick = async () => {
+    const name  = overlay.querySelector('#m-name').value.trim();
+    const plate = overlay.querySelector('#m-plate').value.trim();
+    const year  = overlay.querySelector('#m-year').value;
+    if (!name) return;
+    if (isEdit) {
+      const updated = await api('PUT', `/api/vehicles/${v.id}`, { name, plate, year, icon_id: selectedIcon });
+      const idx = vehicles.findIndex(x => x.id === v.id);
+      vehicles[idx] = updated;
+    } else {
+      const nv = await api('POST', '/api/vehicles', { name, plate, year, icon_id: selectedIcon });
+      nv.tasks = (nv.tasks || []).map(t => ({ ...t, subtasks: t.subtasks || [], photos: t.photos || [] }));
+      vehicles.push(nv);
+      selectedVehicleId = nv.id;
+    }
+    overlay.remove();
+    render();
+    toast(isEdit ? 'Vehículo actualizado' : 'Vehículo añadido');
+  };
+  overlay.querySelector('#m-name').focus();
+}
+
+// ── Supplier modal ─────────────────────────────────────────────────────────────
+async function deleteSupplier(id) {
+  const s = suppliers.find(x => x.id === id);
+  if (!confirm(`¿Eliminar "${s.name}"?`)) return;
+  await api('DELETE', `/api/suppliers/${id}`);
+  suppliers = suppliers.filter(x => x.id !== id);
+  vehicles.forEach(v => v.tasks.forEach(t => { if (t.supplier_id === id) { t.supplier_id = null; t.supplier_name = null; } }));
+  render();
+  toast('Proveedor eliminado');
+}
+
+function openSupplierModal(s) {
+  const isEdit = !!s;
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  const typeOpts = SUPPLIER_TYPES.map(t => `<option value="${t.id}" ${(s?s.type:'taller')===t.id?'selected':''}>${t.label}</option>`).join('');
+  overlay.innerHTML = `<div class="modal">
+    <h2>${isEdit ? 'Editar taller / proveedor' : 'Nuevo taller / proveedor'}</h2>
+    <div class="form-group"><label>Nombre</label><input type="text" id="s-name" placeholder="Ej: Taller Martínez" value="${s?esc(s.name):''}"/></div>
+    <div class="form-group"><label>Tipo</label><select id="s-type">${typeOpts}</select></div>
+    <div class="form-group"><label>Teléfono</label><input type="tel" id="s-phone" placeholder="976 000 000" value="${s&&s.phone?esc(s.phone):''}"/></div>
+    <div class="form-group"><label>Dirección</label><input type="text" id="s-address" placeholder="Calle Mayor 5, Zaragoza" value="${s&&s.address?esc(s.address):''}"/></div>
+    <div class="form-group"><label>Notas</label><textarea id="s-notes" placeholder="Especialidad, horario...">${s&&s.notes?esc(s.notes):''}</textarea></div>
+    <div class="modal-footer">
+      <button class="btn btn-sm" id="s-cancel">Cancelar</button>
+      <button class="btn btn-primary btn-sm" id="s-save">${isEdit ? 'Guardar' : 'Añadir'}</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#s-cancel').onclick = () => overlay.remove();
+  overlay.onclick = e => { if (e.target === overlay && !isInputFocused()) overlay.remove(); };
+  overlay.querySelector('#s-save').onclick = async () => {
+    const name    = overlay.querySelector('#s-name').value.trim();
+    const type    = overlay.querySelector('#s-type').value;
+    const phone   = overlay.querySelector('#s-phone').value.trim();
+    const address = overlay.querySelector('#s-address').value.trim();
+    const notes   = overlay.querySelector('#s-notes').value.trim();
+    if (!name) return;
+    if (isEdit) {
+      const updated = await api('PUT', `/api/suppliers/${s.id}`, { name, type, phone, address, notes });
+      const idx = suppliers.findIndex(x => x.id === s.id);
+      suppliers[idx] = updated;
+      vehicles.forEach(v => v.tasks.forEach(t => { if (t.supplier_id === s.id) t.supplier_name = updated.name; }));
+    } else {
+      const ns = await api('POST', '/api/suppliers', { name, type, phone, address, notes });
+      suppliers.push(ns);
+    }
+    overlay.remove();
+    render();
+    toast(isEdit ? 'Proveedor actualizado' : 'Proveedor añadido');
+  };
+  overlay.querySelector('#s-name').focus();
+}
+
+
+// ── Inline supplier creation ───────────────────────────────────────────────────
+function openSupplierModalThenSelect(selectEl) {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  const typeOpts = SUPPLIER_TYPES.map(t => `<option value="${t.id}" ${t.id==='taller'?'selected':''}>${t.label}</option>`).join('');
+  overlay.innerHTML = `<div class="modal">
+    <h2>Nuevo taller / proveedor</h2>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:1rem">Se crear&aacute; y quedar&aacute; seleccionado autom&aacute;ticamente en la tarea.</p>
+    <div class="form-group"><label>Nombre</label><input type="text" id="ns-name" placeholder="Ej: Taller Mart&iacute;nez" /></div>
+    <div class="form-group"><label>Tipo</label><select id="ns-type">${typeOpts}</select></div>
+    <div class="form-group"><label>Tel&eacute;fono</label><input type="tel" id="ns-phone" placeholder="976 000 000" /></div>
+    <div class="form-group"><label>Direcci&oacute;n</label><input type="text" id="ns-address" placeholder="Calle Mayor 5, Zaragoza" /></div>
+    <div class="form-group"><label>Notas</label><textarea id="ns-notes" placeholder="Especialidad, horario..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn btn-sm" id="ns-cancel">Cancelar</button>
+      <button class="btn btn-primary btn-sm" id="ns-save">Crear y seleccionar</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.querySelector('#ns-cancel').onclick = () => overlay.remove();
+  overlay.onclick = e => { if (e.target === overlay && !isInputFocused()) overlay.remove(); };
+  overlay.querySelector('#ns-save').onclick = async () => {
+    const name    = overlay.querySelector('#ns-name').value.trim();
+    const type    = overlay.querySelector('#ns-type').value;
+    const phone   = overlay.querySelector('#ns-phone').value.trim();
+    const address = overlay.querySelector('#ns-address').value.trim();
+    const notes   = overlay.querySelector('#ns-notes').value.trim();
+    if (!name) { overlay.querySelector('#ns-name').focus(); return; }
+    const ns = await api('POST', '/api/suppliers', { name, type, phone, address, notes });
+    suppliers.push(ns);
+    overlay.remove();
+    render();
+    const newSel = document.getElementById('new-task-supplier');
+    if (newSel) newSel.value = ns.id;
+    toast('Taller "' + ns.name + '" creado y seleccionado');
+  };
+  overlay.querySelector('#ns-name').focus();
+}
+
+// ── Export / Import ────────────────────────────────────────────────────────────
+function exportData() {
+  window.location.href = '/api/export'; // downloads ZIP with photos
+}
+
+function openImportModal() {
+  let selectedFile = null;
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `<div class="modal" style="width:460px">
+    <h2>Importar datos</h2>
+    <p style="font-size:13px;color:var(--text-muted);margin-bottom:1rem">Selecciona un archivo de copia de seguridad. El formato recomendado es <strong>.zip</strong> (incluye fotos).</p>
+    <div class="import-zone" id="import-zone">
+      <div class="iz-icon">📂</div>
+      <div>Arrastra el archivo aquí o haz clic para seleccionarlo</div>
+      <div style="font-size:11px;margin-top:4px;color:var(--text-faint)">flota-backup-YYYY-MM-DD.zip · también acepta .json</div>
+      <input type="file" id="import-file" accept=".zip,.json" style="display:none" />
+    </div>
+    <div id="import-preview" style="display:none" class="import-preview"></div>
+    <div class="form-group" id="import-mode-group" style="display:none;margin-top:1rem">
+      <label>Modo de importación</label>
+      <div class="radio-group">
+        <label><input type="radio" name="imp-mode" value="merge" checked /> Fusionar</label>
+        <label><input type="radio" name="imp-mode" value="replace" /> Reemplazar todo</label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-sm" id="imp-cancel">Cancelar</button>
+      <button class="btn btn-primary btn-sm" id="imp-confirm" disabled>Importar</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+
+  const zone       = overlay.querySelector('#import-zone');
+  const input      = overlay.querySelector('#import-file');
+  const preview    = overlay.querySelector('#import-preview');
+  const modeGrp    = overlay.querySelector('#import-mode-group');
+  const confirmBtn = overlay.querySelector('#imp-confirm');
+
+  zone.onclick     = () => input.click();
+  zone.ondragover  = e => { e.preventDefault(); zone.classList.add('drag-over'); };
+  zone.ondragleave = () => zone.classList.remove('drag-over');
+  zone.ondrop      = e => { e.preventDefault(); zone.classList.remove('drag-over'); handleFile(e.dataTransfer.files[0]); };
+  input.onchange   = () => handleFile(input.files[0]);
+
+  function handleFile(file) {
+    if (!file) return;
+    selectedFile = file;
+    const ext = file.name.split('.').pop().toLowerCase();
+    if (ext === 'zip') {
+      preview.style.display = 'block';
+      preview.innerHTML = `<strong>✓ ${esc(file.name)}</strong><ul><li>Archivo ZIP con datos y fotos</li><li style="color:var(--text-faint)">Tamaño: ${(file.size/1024/1024).toFixed(1)} MB</li></ul>`;
+      modeGrp.style.display = 'block';
+      confirmBtn.disabled = false;
+    } else if (ext === 'json') {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed.vehicles) throw new Error('Formato incorrecto');
+          const totalTasks = parsed.vehicles.reduce((a, vv) => a + (vv.tasks||[]).length, 0);
+          preview.style.display = 'block';
+          preview.innerHTML = `<strong>✓ ${esc(file.name)}</strong><ul>
+            <li>🚛 ${parsed.vehicles.length} vehículo${parsed.vehicles.length!==1?'s':''}</li>
+            <li>🔧 ${(parsed.suppliers||[]).length} taller${(parsed.suppliers||[]).length!==1?'es':''}</li>
+            <li>📋 ${totalTasks} tarea${totalTasks!==1?'s':''}</li>
+            ${parsed.exported_at ? `<li style="color:var(--text-faint)">Exportado: ${fmtDT(parsed.exported_at)}</li>` : ''}
+          </ul>`;
+          modeGrp.style.display = 'block';
+          confirmBtn.disabled = false;
+        } catch(err) {
+          preview.style.display = 'block';
+          preview.innerHTML = `<span style="color:var(--red)">⚠ Archivo no válido: ${esc(err.message)}</span>`;
+          confirmBtn.disabled = true;
+          selectedFile = null;
+        }
+      };
+      reader.readAsText(file);
+    } else {
+      preview.style.display = 'block';
+      preview.innerHTML = `<span style="color:var(--red)">⚠ Formato no soportado. Usa .zip o .json</span>`;
+      confirmBtn.disabled = true;
+      selectedFile = null;
+    }
+  }
+
+  overlay.querySelector('#imp-cancel').onclick = () => overlay.remove();
+  overlay.onclick = e => { if (e.target === overlay && !isInputFocused()) overlay.remove(); };
+
+  confirmBtn.onclick = async () => {
+    if (!selectedFile) return;
+    const mode = overlay.querySelector('input[name="imp-mode"]:checked').value;
+    if (mode === 'replace' && !confirm('¿Reemplazar TODOS los datos actuales? Esta acción no se puede deshacer.')) return;
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Importando…';
+    try {
+      const fd = new FormData();
+      fd.append('backup', selectedFile);
+      fd.append('mode', mode);
+      const res  = await fetch('/api/import', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error desconocido');
+      overlay.remove();
+      await loadAll();
+      const photoMsg = data.photos_imported > 0 ? ` · ${data.photos_imported} foto${data.photos_imported!==1?'s':''} restauradas` : '';
+      toast(`Datos importados correctamente${photoMsg}`);
+    } catch(err) {
+      toast('Error al importar: ' + err.message);
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = 'Importar';
+    }
+  };
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────────
+openIDB().then(db => {
+  idb = db;
+  loadAll();
+  pingServer();
+  idbGetAllKeys('queue').then(keys => updatePendingChanges(keys.length));
+  // Mostrar versión desde el servidor
+  fetch('/api/version').then(r => r.json()).then(d => {
+    const el = document.getElementById('app-version');
+    if (el) el.textContent = 'v' + d.version;
+  }).catch(() => {});
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isOnline) syncQueue();
+  });
+  // Hamburger drawer (mobile)
+  const ham      = document.getElementById('hamburger');
+  const backdrop = document.getElementById('sidebar-backdrop');
+  function openDrawer()  { document.getElementById('sidebar').classList.add('open'); backdrop.classList.add('open'); }
+  function closeDrawer() { document.getElementById('sidebar').classList.remove('open'); backdrop.classList.remove('open'); }
+  if (ham)      ham.onclick      = openDrawer;
+  if (backdrop) backdrop.onclick = closeDrawer;
+  document.addEventListener('click', e => {
+    if (e.target.closest('.nav-btn') || e.target.closest('.sidebar-item')) closeDrawer();
+  });
+}).catch(() => loadAll());
+
+// ── Keyboard navigation ────────────────────────────────────────────────────────
+function isInputFocused() {
+  const el  = document.activeElement;
+  if (!el) return false;
+  const tag = el.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (el.isContentEditable) return true;
+  if (el.getAttribute('role') === 'textbox') return true;
+  // Extra guard: si hay texto seleccionado dentro de un campo, bloquear
+  return false;
+}
+function focusTaskInput() {
+  const el = document.getElementById('new-task-text');
+  if (el) { el.focus(); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+}
+
+// Actualiza solo los badges numéricos de los items del sidebar
+// sin tocar el input de búsqueda ni destruir el DOM
+function updateSidebarBadges() {
+  document.querySelectorAll('.sidebar-item[data-vid]').forEach(item => {
+    const v = vehicles.find(x => x.id === +item.dataset.vid);
+    if (!v) return;
+    const pending = v.tasks.filter(t => !t.done).length;
+    const allDone = v.tasks.length > 0 && pending === 0;
+    let badge = item.querySelector('.s-badge');
+    if (v.tasks.length > 0) {
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 's-badge';
+        item.appendChild(badge);
+      }
+      badge.className = `s-badge ${allDone ? 'done' : ''}`;
+      badge.textContent = allDone ? '✓' : pending;
+    } else if (badge) {
+      badge.remove();
+    }
+  });
+}
+
+// Filtra la lista de vehículos del sidebar SIN re-renderizar el DOM completo.
+// Así el input de búsqueda nunca pierde el foco.
+function filterSidebarList() {
+  const items = document.querySelectorAll('.sidebar-item[data-vid]');
+  if (!items.length) return;
+
+  const q = vehicleSearch.toLowerCase().trim();
+  const today = new Date().toISOString().slice(0, 10);
+
+  let visibleCount = 0;
+  items.forEach(item => {
+    const vid  = +item.dataset.vid;
+    const v    = vehicles.find(x => x.id === vid);
+    if (!v) { item.style.display = 'none'; return; }
+
+    // Filtro por texto
+    const matchSearch = !q
+      || v.name.toLowerCase().includes(q)
+      || v.plate.toLowerCase().includes(q);
+
+    // Filtro por pendientes
+    const hasPending = v.tasks.some(t => !t.done);
+    const matchPending = !vehicleOnlyPending || hasPending;
+
+    const visible = matchSearch && matchPending;
+    item.style.display = visible ? '' : 'none';
+    if (visible) visibleCount++;
+  });
+
+  // Mostrar/ocultar el mensaje "sin resultados"
+  let noResults = document.getElementById('sidebar-no-results');
+  if (visibleCount === 0 && q) {
+    if (!noResults) {
+      noResults = document.createElement('div');
+      noResults.id = 'sidebar-no-results';
+      noResults.style.cssText = 'padding:8px 1rem;font-size:12px;color:var(--text-faint)';
+      noResults.textContent = 'Sin resultados';
+      const list = document.querySelector('.sidebar-list');
+      if (list) list.appendChild(noResults);
+    }
+  } else if (noResults) {
+    noResults.remove();
+  }
+}
+function navigateVehicleList(dir) {
+  if (!vehicles.length) return;
+  const idx = vehicles.findIndex(v => v.id === selectedVehicleId);
+  const next = idx + dir;
+  if (next < 0 || next >= vehicles.length) return;
+  selectedVehicleId = vehicles[next].id;
+  render();
+  const item = document.querySelector('.sidebar-item[data-vid="' + selectedVehicleId + '"]');
+  if (item) item.scrollIntoView({ block: 'nearest' });
+}
+function closeTopModal() {
+  const modals = document.querySelectorAll('.modal-overlay');
+  if (!modals.length) return false;
+  const top = modals[modals.length - 1];
+  // No cerrar si el foco está dentro del modal (el usuario está escribiendo)
+  const active = document.activeElement;
+  if (active && top.contains(active)) {
+    const tag = active.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      // Sacar el foco del campo primero, luego cerrar con otro Escape
+      active.blur();
+      return true; // consumir el evento pero no cerrar
+    }
+  }
+  top.remove();
+  return true;
+}
+function showKeyboardHelp() {
+  if (document.getElementById('kb-help-overlay')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'kb-help-overlay';
+  overlay.className = 'modal-overlay';
+  const shortcuts = [
+    ['N',      'Nuevo vehiculo / taller (segun pestana)'],
+    ['T',      'Enfocar campo de nueva tarea'],
+    ['E',      'Exportar datos'],
+    ['1',      'Ir a pestana Vehiculos'],
+    ['2',      'Ir a pestana Talleres'],
+    ['/ Down', 'Navegar entre vehiculos'],
+    ['Escape', 'Cerrar modal'],
+    ['Enter',  'Confirmar modal activo'],
+    ['?',      'Mostrar esta ayuda'],
+  ];
+  const kbdStyle = 'display:inline-block;background:var(--bg);border:1px solid var(--border-strong);border-radius:4px;padding:1px 7px;font-family:monospace;font-size:12px;color:var(--text)';
+  const rows = shortcuts.map(([k, d]) =>
+    '<tr><td style="padding:6px 16px 6px 0;white-space:nowrap"><kbd style="' + kbdStyle + '">' + k + '</kbd></td>' +
+    '<td style="padding:6px 0;font-size:13px;color:var(--text-muted)">' + d + '</td></tr>'
+  ).join('');
+  overlay.innerHTML = '<div class="modal" style="width:400px"><h2>Atajos de teclado</h2>' +
+    '<table style="width:100%;border-collapse:collapse">' + rows + '</table>' +
+    '<div class="modal-footer"><button class="btn btn-primary btn-sm" id="kb-close">Cerrar</button></div></div>';
+  document.body.appendChild(overlay);
+  overlay.querySelector('#kb-close').onclick = () => overlay.remove();
+  overlay.onclick = e => { if (e.target === overlay && !isInputFocused()) overlay.remove(); };
+}
+
+document.addEventListener('keydown', e => {
+  const key = e.key;
+  if (key === 'Escape') { if (closeTopModal()) e.preventDefault(); return; }
+  if (key === 'Enter' && !isInputFocused()) {
+    const modals = document.querySelectorAll('.modal-overlay');
+    if (modals.length) {
+      const btn = modals[modals.length - 1].querySelector('button.btn-primary');
+      if (btn) { btn.click(); e.preventDefault(); }
+      return;
+    }
+  }
+  // Bloquear TODOS los atajos si hay cualquier campo activo
+  if (isInputFocused()) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  switch (key) {
+    case '?':      e.preventDefault(); showKeyboardHelp(); break;
+    case '1':      e.preventDefault(); currentPage = 'dashboard'; render(); break;
+    case '2':      e.preventDefault(); currentPage = 'vehicles';  render(); break;
+    case '3':      e.preventDefault(); currentPage = 'calendar';  render(); break;
+    case '4':      e.preventDefault(); currentPage = 'suppliers'; render(); break;
+    case 'n': case 'N':
+      e.preventDefault();
+      if (currentPage === 'vehicles') openVehicleModal(null);
+      else openSupplierModal(null);
+      break;
+    case 't': case 'T':
+      e.preventDefault();
+      if (currentPage === 'vehicles') focusTaskInput();
+      break;
+    case 'e': case 'E':
+      e.preventDefault(); exportData(); break;
+    case 'ArrowUp':   e.preventDefault(); if (currentPage === 'vehicles') navigateVehicleList(-1); break;
+    case 'ArrowDown': e.preventDefault(); if (currentPage === 'vehicles') navigateVehicleList(1);  break;
+  }
+});
+
+if (!localStorage.getItem('kb-hint')) {
+  setTimeout(() => {
+    const h = document.createElement('div');
+    h.style.cssText = 'position:fixed;bottom:1.5rem;left:1.5rem;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 14px;font-size:12px;color:var(--text-muted);z-index:8000;box-shadow:0 2px 12px rgba(0,0,0,.1);cursor:pointer;animation:fadeUp .3s ease';
+    h.innerHTML = 'Pulsa <kbd style="background:var(--bg);border:1px solid var(--border-strong);border-radius:3px;padding:0 5px;font-family:monospace">?</kbd> para ver los atajos de teclado';
+    h.onclick = () => { h.remove(); showKeyboardHelp(); };
+    document.body.appendChild(h);
+    setTimeout(() => { h.style.transition = 'opacity .5s'; h.style.opacity = '0'; setTimeout(() => h.remove(), 500); }, 6000);
+    localStorage.setItem('kb-hint', '1');
+  }, 2000);
+}
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' })
+      .then(reg => {
+        console.log('[PWA] SW registrado, scope:', reg.scope);
+
+        // Activar nuevo SW en espera inmediatamente
+        function activateWaiting(r) {
+          if (r.waiting) r.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+        activateWaiting(reg);
+
+        reg.addEventListener('updatefound', () => {
+          const sw = reg.installing;
+          if (!sw) return;
+          sw.addEventListener('statechange', () => {
+            if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+              // Nueva versión lista — mostrar aviso en lugar de recargar silencioso
+              toast('✓ App actualizada — recarga para usar la nueva versión');
+            }
+          });
+        });
+
+        navigator.serviceWorker.addEventListener('message', e => {
+          if (e.data && e.data.type === 'SYNC_QUEUE') syncQueue();
+        });
+        window.addEventListener('offline', () => {
+          reg.sync && reg.sync.register('flota-sync').catch(() => {});
+        });
+      })
+      .catch(err => console.warn('[PWA] SW error:', err));
+  });
+}
+
+// ── PWA Install ───────────────────────────────────────────────────────────────
+let deferredPrompt = null;
+
+// Detect platform
+const isIOS     = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isSafari  = /^((?!chrome|android).)*safari/i.test(navigator.userAgent);
+const isAndroid = /android/i.test(navigator.userAgent);
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches
+                  || window.navigator.standalone === true;
+
+// Android/Chrome: capture the native prompt
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (!isStandalone) showInstallBanner('native');
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPrompt = null;
+  document.getElementById('install-banner')?.remove();
+  toast('¡Mi Flota instalada correctamente!');
+  localStorage.setItem('flota-installed', '1');
+});
+
+// Show install UI after a short delay if not already installed
+window.addEventListener('load', () => {
+  if (isStandalone || localStorage.getItem('flota-installed')) return;
+  // iOS needs manual instructions — show after 3s
+  if (isIOS && isSafari) {
+    setTimeout(() => showInstallBanner('ios'), 3000);
+  }
+  // Android without prompt (Samsung Browser, Firefox, etc.) — show generic hint
+  else if (isAndroid && !deferredPrompt) {
+    setTimeout(() => showInstallBanner('generic'), 4000);
+  }
+});
+
+function showInstallBanner(type) {
+  if (document.getElementById('install-banner')) return;
+
+  const banner = document.createElement('div');
+  banner.id = 'install-banner';
+  banner.style.cssText = [
+    'position:fixed',
+    'bottom:0',
+    'left:0',
+    'right:0',
+    'background:#185FA5',
+    'color:white',
+    'font-size:13px',
+    'font-family:inherit',
+    'z-index:9999',
+    'box-shadow:0 -4px 20px rgba(0,0,0,0.25)',
+    'animation:slideUp .3s ease',
+  ].join(';');
+
+  if (type === 'ios') {
+    // iOS Safari: explain the Share → Add to Home Screen flow
+    banner.innerHTML = `
+      <div style="padding:14px 16px 6px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+        <div>
+          <div style="font-weight:700;font-size:14px;margin-bottom:4px">&#128247; Instalar Mi Flota</div>
+          <div style="opacity:.85;line-height:1.5">
+            Pulsa <strong>&#9633; Compartir</strong> en la barra del navegador
+            y luego <strong>&#43; A&ntilde;adir a inicio</strong>
+          </div>
+        </div>
+        <button onclick="document.getElementById('install-banner').remove();localStorage.setItem('flota-ios-dismissed','1')"
+          style="background:rgba(255,255,255,.2);border:none;color:white;border-radius:50%;width:28px;height:28px;font-size:16px;cursor:pointer;flex-shrink:0">&#10005;</button>
+      </div>
+      <div style="padding:10px 16px 16px;display:flex;align-items:center;gap:16px;font-size:22px">
+        <div style="text-align:center;font-size:11px;opacity:.85">
+          <div style="font-size:24px">&#8600;</div>
+          1. Pulsa compartir
+        </div>
+        <div style="text-align:center;font-size:11px;opacity:.85">
+          <div style="font-size:24px">&#43;</div>
+          2. A&ntilde;adir a inicio
+        </div>
+        <div style="text-align:center;font-size:11px;opacity:.85">
+          <div style="font-size:24px">&#128241;</div>
+          3. Listo
+        </div>
+      </div>`;
+  } else if (type === 'native') {
+    // Android Chrome: native prompt available
+    banner.innerHTML = `
+      <div style="padding:14px 16px;display:flex;align-items:center;gap:12px">
+        <span style="font-size:22px">&#128247;</span>
+        <div style="flex:1">
+          <div style="font-weight:700;font-size:14px">Instalar Mi Flota</div>
+          <div style="opacity:.8;font-size:12px">A&ntilde;&aacute;dela a la pantalla de inicio para acceso r&aacute;pido</div>
+        </div>
+        <button onclick="installApp()"
+          style="background:white;color:#185FA5;border:none;padding:8px 16px;border-radius:8px;font-weight:700;cursor:pointer;font-size:13px;font-family:inherit;white-space:nowrap">
+          Instalar
+        </button>
+        <button onclick="document.getElementById('install-banner').remove()"
+          style="background:rgba(255,255,255,.2);border:none;color:white;border-radius:50%;width:28px;height:28px;font-size:16px;cursor:pointer;flex-shrink:0">&#10005;</button>
+      </div>`;
+  } else {
+    // Generic fallback (Samsung, Firefox, etc.)
+    banner.innerHTML = `
+      <div style="padding:14px 16px;display:flex;align-items:center;gap:12px">
+        <span style="font-size:22px">&#128247;</span>
+        <div style="flex:1">
+          <div style="font-weight:700;font-size:14px">Instalar Mi Flota</div>
+          <div style="opacity:.8;font-size:12px">Usa el men&uacute; del navegador &rarr; <strong>A&ntilde;adir a pantalla de inicio</strong></div>
+        </div>
+        <button onclick="document.getElementById('install-banner').remove()"
+          style="background:rgba(255,255,255,.2);border:none;color:white;border-radius:50%;width:28px;height:28px;font-size:16px;cursor:pointer;flex-shrink:0">&#10005;</button>
+      </div>`;
+    // Auto-dismiss after 10s
+    setTimeout(() => document.getElementById('install-banner')?.remove(), 10000);
+  }
+
+  document.body.appendChild(banner);
+}
+
+async function installApp() {
+  document.getElementById('install-banner')?.remove();
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  if (outcome === 'accepted') toast('¡Instalando Mi Flota...');
+}
+</script>
+</body>
+</html>
