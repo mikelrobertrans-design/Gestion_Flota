@@ -1,0 +1,17 @@
+services:
+  flota:
+    build: .
+    container_name: flota
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    volumes:
+      - ./data:/data
+    environment:
+      - PORT=3000
+      - DB_PATH=/data/flota.db
+      - UPLOAD_DIR=/data/uploads
+    # Asegura que las carpetas existen en el host antes de montar
+    # (Docker las crea como root si no existen — esto lo evita)
+    user: "1000:1000"
+

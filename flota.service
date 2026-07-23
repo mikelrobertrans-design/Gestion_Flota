@@ -1,0 +1,17 @@
+[Unit]
+Description=Gestor de Flota de Camiones
+After=network.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/flota-trucks
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+RestartSec=5
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=DB_PATH=/home/pi/flota-trucks/data/flota.db
+
+[Install]
+WantedBy=multi-user.target
