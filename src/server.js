@@ -499,13 +499,20 @@ app.put('/api/tasks/:taskId/subtasks/reorder', (req, res) => {
 
 app.get('/api/export', (req, res) => {
   const format = req.query.format || 'zip';
-  const vehicles  = db.prepare('SELECT * FROM vehicles ORDER BY name COLLATE NOCASE ASC').all();
-  const suppliers = db.prepare('SELECT * FROM suppliers ORDER BY id ASC').all();
-  const tasks     = db.prepare('SELECT * FROM tasks ORDER BY id ASC').all();
-  const subtasks  = db.prepare('SELECT * FROM subtasks ORDER BY task_id ASC, sort_order ASC').all();
-  const photos    = db.prepare('SELECT * FROM task_photos ORDER BY task_id ASC, created_at ASC').all();
+  const vehicles        = db.prepare('SELECT * FROM vehicles ORDER BY name COLLATE NOCASE ASC').all();
+  const suppliers       = db.prepare('SELECT * FROM suppliers ORDER BY id ASC').all();
+  const tasks           = db.prepare('SELECT * FROM tasks ORDER BY id ASC').all();
+  const subtasks        = db.prepare('SELECT * FROM subtasks ORDER BY task_id ASC, sort_order ASC').all();
+  const taskPhotos      = db.prepare('SELECT * FROM task_photos ORDER BY task_id ASC, created_at ASC').all();
+  const siniestros      = db.prepare('SELECT * FROM siniestros ORDER BY fecha DESC, id DESC').all();
+  const siniestroPhotos = db.prepare('SELECT * FROM siniestro_photos ORDER BY siniestro_id ASC, created_at ASC').all();
+  const pinchazos       = db.prepare('SELECT * FROM pinchazos ORDER BY fecha DESC, id DESC').all();
+  const pinchazoPhotos  = db.prepare('SELECT * FROM pinchazo_photos ORDER BY pinchazo_id ASC, created_at ASC').all();
 
-  // ── CSV (sin fotos — solo datos tabulares) ────────────────────────────────
+  // Todas las fotos para incluir en el ZIP
+  const allPhotos = [...taskPhotos, ...siniestroPhotos, ...pinchazoPhotos];
+
+  // ── CSV (solo tareas) ─────────────────────────────────────────────────────
   if (format === 'csv') {
     const rows = [
       ['id','vehiculo','matricula','año','tarea','prioridad','desde','hasta','hecho','hecho_en','taller','creada_en'].join(',')
@@ -536,9 +543,9 @@ app.get('/api/export', (req, res) => {
     return;
   }
 
-  // ── ZIP: datos JSON + archivos de fotos ───────────────────────────────────
+  // ── ZIP: datos JSON completos + todas las fotos ───────────────────────────
   const payload = {
-    version: 4,
+    version: 5,
     exported_at: new Date().toISOString(),
     suppliers,
     vehicles: vehicles.map(v => ({
@@ -546,8 +553,16 @@ app.get('/api/export', (req, res) => {
       tasks: tasks.filter(t => t.vehicle_id === v.id).map(t => ({
         ...t,
         subtasks: subtasks.filter(s => s.task_id === t.id),
-        photos:   photos.filter(p => p.task_id === t.id)
+        photos:   taskPhotos.filter(p => p.task_id === t.id)
       }))
+    })),
+    siniestros: siniestros.map(s => ({
+      ...s,
+      photos: siniestroPhotos.filter(p => p.siniestro_id === s.id)
+    })),
+    pinchazos: pinchazos.map(p => ({
+      ...p,
+      photos: pinchazoPhotos.filter(ph => ph.pinchazo_id === p.id)
     }))
   };
 
@@ -559,11 +574,10 @@ app.get('/api/export', (req, res) => {
   archive.on('error', err => { console.error('[export] archiver error:', err); res.end(); });
   archive.pipe(res);
 
-  // 1. JSON de datos
   archive.append(JSON.stringify(payload, null, 2), { name: 'flota-backup.json' });
 
-  // 2. Fotos — solo las que existen en disco
-  for (const photo of photos) {
+  // Todas las fotos (tareas + siniestros + pinchazos)
+  for (const photo of allPhotos) {
     const filePath = path.join(UPLOAD_DIR, photo.filename);
     if (fs.existsSync(filePath)) {
       archive.file(filePath, { name: `uploads/${photo.filename}` });
@@ -646,6 +660,9 @@ app.post('/api/import', (req, res, next) => {
     }
   }
 
+  const impSiniestros = payload.siniestros || [];
+  const impPinchazos  = payload.pinchazos  || [];
+
   // ── Write extracted photos to disk ────────────────────────────────────────
   for (const [fname, buf] of Object.entries(extractedPhotos)) {
     const dest = path.join(UPLOAD_DIR, fname);
@@ -655,16 +672,26 @@ app.post('/api/import', (req, res, next) => {
   // ── DB transaction ────────────────────────────────────────────────────────
   const importAll = db.transaction(() => {
     if (resolvedMode === 'replace') {
-      const oldPhotos = db.prepare('SELECT filename FROM task_photos').all();
+      // Borrar fotos del disco
+      const allOldPhotos = [
+        ...db.prepare('SELECT filename FROM task_photos').all(),
+        ...db.prepare('SELECT filename FROM siniestro_photos').all(),
+        ...db.prepare('SELECT filename FROM pinchazo_photos').all(),
+      ];
       db.prepare('DELETE FROM task_photos').run();
+      db.prepare('DELETE FROM siniestro_photos').run();
+      db.prepare('DELETE FROM pinchazo_photos').run();
       db.prepare('DELETE FROM subtasks').run();
       db.prepare('DELETE FROM tasks').run();
+      db.prepare('DELETE FROM siniestros').run();
+      db.prepare('DELETE FROM pinchazos').run();
       db.prepare('DELETE FROM vehicles').run();
       db.prepare('DELETE FROM suppliers').run();
-      for (const p of oldPhotos) {
+      for (const p of allOldPhotos) {
         try { const fp = path.join(UPLOAD_DIR, p.filename); if (fs.existsSync(fp)) fs.unlinkSync(fp); } catch(_) {}
       }
     }
+
     const supplierIdMap = {};
     for (const s of safeSuppliers) {
       const existing = db.prepare('SELECT id FROM suppliers WHERE name=? AND type=?').get(s.name, s.type||'taller');
@@ -675,11 +702,17 @@ app.post('/api/import', (req, res, next) => {
         supplierIdMap[s.id] = info.lastInsertRowid;
       }
     }
+
+    // Mapa de vehicle_id antiguo → nuevo (para siniestros y pinchazos)
+    const vehicleIdMap = {};
+
     for (const v of impVehicles) {
       const info = db.prepare('INSERT INTO vehicles (name,plate,year,icon_id) VALUES (?,?,?,?)').run(
         v.name.trim(), v.plate.trim(), parseInt(v.year,10),
         VALID_ICON_IDS.includes(v.icon_id) ? v.icon_id : 'truck_rigid');
       const newVehicleId = info.lastInsertRowid;
+      vehicleIdMap[v.id] = newVehicleId;
+
       for (const t of (v.tasks||[])) {
         const newSupplierId = t.supplier_id ? (supplierIdMap[t.supplier_id] ?? t.supplier_id ?? null) : null;
         const safePriority  = VALID_PRIORITIES.includes(t.priority) ? t.priority : 'med';
@@ -702,6 +735,45 @@ app.post('/api/import', (req, res, next) => {
               newTaskId, p.filename, p.caption||null, p.created_at||new Date().toISOString().slice(0,10));
           }
         }
+      }
+    }
+
+    // Importar siniestros
+    for (const s of impSiniestros) {
+      if (!s.vehicle_id) continue;
+      const newVehicleId = vehicleIdMap[s.vehicle_id] || s.vehicle_id;
+      const info = db.prepare(
+        'INSERT INTO siniestros (vehicle_id,fecha,ubicacion,maps_url,matricula_contrario,danos_propios,danos_ajenos,parte_amistoso,cerrado,cerrado_at,notas,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)'
+      ).run(newVehicleId, s.fecha||new Date().toISOString().slice(0,10),
+        s.ubicacion||null, s.maps_url||null, s.matricula_contrario||null,
+        s.danos_propios||null, s.danos_ajenos||null,
+        s.parte_amistoso?1:0, s.cerrado?1:0, s.cerrado_at||null,
+        s.notas||null, s.created_at||new Date().toISOString().slice(0,10));
+      const newSinId = info.lastInsertRowid;
+      for (const p of (s.photos||[])) {
+        if (!p?.filename || !fs.existsSync(path.join(UPLOAD_DIR, p.filename))) continue;
+        db.prepare('INSERT INTO siniestro_photos (siniestro_id,filename,caption,created_at) VALUES (?,?,?,?)').run(
+          newSinId, p.filename, p.caption||null, p.created_at||new Date().toISOString().slice(0,10));
+      }
+    }
+
+    // Importar pinchazos
+    for (const p of impPinchazos) {
+      if (!p.vehicle_id) continue;
+      const newVehicleId = vehicleIdMap[p.vehicle_id] || p.vehicle_id;
+      const info = db.prepare(
+        'INSERT INTO pinchazos (vehicle_id,fecha,ubicacion,maps_url,rueda,tipo_reparacion,taller,coste,hora_aviso,hora_fin,n_expediente,cerrado,cerrado_at,notas,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)'
+      ).run(newVehicleId, p.fecha||new Date().toISOString().slice(0,10),
+        p.ubicacion||null, p.maps_url||null, p.rueda||null,
+        p.tipo_reparacion||null, p.taller||null, p.coste||null,
+        p.hora_aviso||null, p.hora_fin||null, p.n_expediente||null,
+        p.cerrado?1:0, p.cerrado_at||null,
+        p.notas||null, p.created_at||new Date().toISOString().slice(0,10));
+      const newPinId = info.lastInsertRowid;
+      for (const ph of (p.photos||[])) {
+        if (!ph?.filename || !fs.existsSync(path.join(UPLOAD_DIR, ph.filename))) continue;
+        db.prepare('INSERT INTO pinchazo_photos (pinchazo_id,filename,caption,created_at) VALUES (?,?,?,?)').run(
+          newPinId, ph.filename, ph.caption||null, ph.created_at||new Date().toISOString().slice(0,10));
       }
     }
   });

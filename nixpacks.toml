@@ -1,0 +1,10 @@
+# Forzar uso del Dockerfile en lugar de Nixpacks
+# Si Railway usa esto, necesita las herramientas de compilación para better-sqlite3
+[phases.setup]
+nixPkgs = ["nodejs_20", "python3", "gnumake", "gcc"]
+
+[phases.install]
+cmds = ["npm install --production"]
+
+[start]
+cmd = "node src/server.js"

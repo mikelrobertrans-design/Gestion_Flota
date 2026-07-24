@@ -3033,6 +3033,8 @@ function openImportModal() {
             <li>🚛 ${parsed.vehicles.length} vehículo${parsed.vehicles.length!==1?'s':''}</li>
             <li>🔧 ${(parsed.suppliers||[]).length} taller${(parsed.suppliers||[]).length!==1?'es':''}</li>
             <li>📋 ${totalTasks} tarea${totalTasks!==1?'s':''}</li>
+            <li>⚠ ${(parsed.siniestros||[]).length} siniestro${(parsed.siniestros||[]).length!==1?'s':''}</li>
+            <li>🔧 ${(parsed.pinchazos||[]).length} pinchazo${(parsed.pinchazos||[]).length!==1?'s':''}</li>
             ${parsed.exported_at ? `<li style="color:var(--text-faint)">Exportado: ${fmtDT(parsed.exported_at)}</li>` : ''}
           </ul>`;
           modeGrp.style.display = 'block';

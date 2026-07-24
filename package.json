@@ -1,11 +1,16 @@
 {
   "name": "flota-trucks",
-  "version": "1.48.0",
+  "version": "1.50.0",
   "description": "Gestor de mantenimiento de flota de camiones",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "node src/server.js"
+    "dev": "node src/server.js",
+    "build": "echo 'No build step required'"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=8.0.0"
   },
   "dependencies": {
     "better-sqlite3": "^9.4.3",
